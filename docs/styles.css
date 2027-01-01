@@ -334,9 +334,10 @@ td.wrap { text-align: left; white-space: normal; min-width: 110px; }
   font-size: 11px; color: var(--text-muted);
   letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px;
 }
-.bodymap svg { width: 100%; height: auto; max-height: 340px; }
-.muscle { stroke: #ffffff; stroke-width: 1.2; }
-.inert  { fill: #dedcd5; stroke: #ffffff; stroke-width: 1.2; }
+.bodymap svg { width: 100%; height: auto; max-height: 420px; }
+.body-outline { fill: #f4f3ef; stroke: #c9c6bd; stroke-width: 1.1; }
+.muscle { stroke: #ffffff; stroke-width: 0.7; transition: fill 160ms ease; }
+.muscle:hover { stroke: var(--text-primary); stroke-width: 1; }
 
 .muscle-legend {
   display: flex; align-items: center; gap: 9px;

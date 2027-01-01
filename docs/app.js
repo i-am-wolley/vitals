@@ -15,7 +15,7 @@ const C = {
   run: '#2a78d6', body: '#eb6834', fuel: '#1baf7a', sleep: '#4a3aa7',
   good: '#0ca30c', warning: '#fab219', serious: '#ec835a', critical: '#d03b3b',
   grid: '#e1e0d9', axis: '#c3c2b7', surface1: '#ffffff', surface3: '#eceae4',
-  empty: '#e8e7e2', ink: '#0b0b0b', ink2: '#52514e', muted: '#898781',
+  empty: '#e8e7e2', untrained: '#cfccc4', ink: '#0b0b0b', ink2: '#52514e', muted: '#898781',
 };
 
 /* Ordinal ramps — single hue, monotone lightness, each validated against
@@ -1242,23 +1242,26 @@ function renderMuscles(start, end) {
   const max = Math.max(1, ...Object.values(load));
   const shade = g => {
     const v = load[g] || 0;
-    if (!v) return '#dedcd5';
+    if (!v) return C.untrained;
     return RAMP.body[clamp(Math.floor(v / max * RAMP.body.length), 0, RAMP.body.length - 1)];
   };
 
   const wrap = el('div', 'bodymap');
-  [['Front', BODY_FRONT], ['Back', BODY_BACK]].forEach(([name, parts]) => {
+  [['Front', BODY_FRONT], ['Back', BODY_BACK]].forEach(([name, fig_]) => {
     const fig = el('figure');
-    const svg = S('svg', { viewBox: '0 0 220 482', role: 'img', 'aria-label': `${name} muscle map` }, fig);
-    parts.forEach(p => {
-      const node = S('path', { d: p.d, class: p.g ? 'muscle' : 'inert', fill: p.g ? shade(p.g) : undefined }, svg);
-      if (p.g) {
-        node.addEventListener('mouseenter', ev => {
-          const b = ev.target.getBoundingClientRect();
-          showTip(b.left + b.width / 2, b.top, `<div class="tt">${p.g}</div><div class="tr"><span>Load</span><b>${load[p.g] ? num(load[p.g], 0) + ' min' : 'untrained'}</b></div>`);
-        });
-        node.addEventListener('mouseleave', hideTip);
-      }
+    const svg = S('svg', { viewBox: BODY_VIEWBOX, role: 'img', 'aria-label': `${name} muscle map` }, fig);
+    S('path', { d: fig_.outline, class: 'body-outline' }, svg);
+    // One hover target per group, not per blob, so the whole muscle lights up.
+    const byGroup = {};
+    fig_.shapes.forEach(p => (byGroup[p.g] = byGroup[p.g] || []).push(p.d));
+    Object.entries(byGroup).forEach(([g, ds]) => {
+      const node = S('path', { d: ds.join(' '), class: 'muscle', fill: shade(g), 'fill-rule': 'evenodd' }, svg);
+      node.addEventListener('mouseenter', ev => {
+        const b = ev.target.getBoundingClientRect();
+        showTip(b.left + b.width / 2, b.top,
+          `<div class="tt">${g}</div><div class="tr"><span>Trained</span><b>${load[g] ? num(load[g], 0) + ' min' : 'not this period'}</b></div>`);
+      });
+      node.addEventListener('mouseleave', hideTip);
     });
     fig.appendChild(el('figcaption', null, name));
     wrap.appendChild(fig);
@@ -1268,7 +1271,7 @@ function renderMuscles(start, end) {
   const lg = el('div', 'muscle-legend');
   lg.appendChild(el('span', null, 'untrained'));
   const ramp = el('div', 'ramp');
-  ['#dedcd5', ...RAMP.body].forEach(c => ramp.appendChild(el('i')).style.background = c);
+  [C.untrained, ...RAMP.body].forEach(c => ramp.appendChild(el('i')).style.background = c);
   lg.appendChild(ramp);
   lg.appendChild(el('span', null, 'most work'));
   host.appendChild(lg);
@@ -1567,68 +1570,6 @@ function renderBanner() {
    Body map geometry — built from the muscle groups themselves, so the
    silhouette and the data layer are the same shapes.
    ================================================================== */
-
-/* Proportions follow a standard anatomical plate: arms carried away from the
-   torso with a clear gap, rounded deltoid caps, broad pecs, a V-taper from
-   armpit to waist, and full quad and calf bellies. Centreline is x = 110. */
-const HEAD = 'M110,9 C123,9 131,20 131,34 C131,49 123,60 110,60 C97,60 89,49 89,34 C89,20 97,9 110,9 Z';
-const NECK = 'M98,55 L96,74 L124,74 L122,55 Z';
-const SHOULDER_L = 'M84,78 Q64,80 57,100 Q54,120 66,127 Q82,121 88,95 Z';
-const SHOULDER_R = 'M136,78 Q156,80 163,100 Q166,120 154,127 Q138,121 132,95 Z';
-const ARM_UPPER_L = 'M57,104 Q70,110 77,120 L70,170 Q54,178 44,164 Z';
-const ARM_UPPER_R = 'M163,104 Q150,110 143,120 L150,170 Q166,178 176,164 Z';
-const FOREARM_L = 'M44,166 Q55,177 70,172 L64,222 Q48,227 38,214 Z';
-const FOREARM_R = 'M176,166 Q165,177 150,172 L156,222 Q172,227 182,214 Z';
-const HAND_L = 'M38,216 Q48,213 63,220 Q65,240 51,244 Q36,240 38,216 Z';
-const HAND_R = 'M182,216 Q172,213 157,220 Q155,240 169,244 Q184,240 182,216 Z';
-const KNEE_L = 'M79,344 Q93,337 107,344 L107,359 Q93,366 79,359 Z';
-const KNEE_R = 'M141,344 Q127,337 113,344 L113,359 Q127,366 141,359 Z';
-const CALF_L = 'M81,361 Q94,353 106,361 L100,430 Q92,438 84,430 Z';
-const CALF_R = 'M139,361 Q126,353 114,361 L120,430 Q128,438 136,430 Z';
-const ANKLE_L = 'M84,432 L100,432 L102,456 Q92,461 83,456 Z';
-const ANKLE_R = 'M136,432 L120,432 L118,456 Q128,461 137,456 Z';
-const FOOT_L = 'M82,457 Q93,465 103,460 L105,472 L79,472 Z';
-const FOOT_R = 'M138,457 Q127,465 117,460 L115,472 L141,472 Z';
-
-const BODY_FRONT = [
-  { d: HEAD }, { d: NECK },
-  { g: 'traps', d: 'M86,76 Q110,63 134,76 L128,92 Q110,81 92,92 Z' },
-  { g: 'shoulders', d: SHOULDER_L }, { g: 'shoulders', d: SHOULDER_R },
-  { g: 'chest', d: 'M88,94 Q102,86 108,92 L108,136 Q88,139 77,122 Q75,103 88,94 Z' },
-  { g: 'chest', d: 'M132,94 Q118,86 112,92 L112,136 Q132,139 143,122 Q145,103 132,94 Z' },
-  { g: 'abs', d: 'M93,140 L127,140 L123,210 Q110,220 97,210 Z' },
-  { g: 'obliques', d: 'M80,136 Q74,174 90,212 L97,210 L93,140 Z' },
-  { g: 'obliques', d: 'M140,136 Q146,174 130,212 L123,210 L127,140 Z' },
-  { g: 'biceps', d: ARM_UPPER_L }, { g: 'biceps', d: ARM_UPPER_R },
-  { g: 'forearms', d: FOREARM_L }, { g: 'forearms', d: FOREARM_R },
-  { d: HAND_L }, { d: HAND_R },
-  { d: 'M89,213 Q110,226 131,213 L137,246 L83,246 Z' },
-  { g: 'quads', d: 'M82,248 Q97,239 109,247 L107,342 Q92,351 78,341 Z' },
-  { g: 'quads', d: 'M138,248 Q123,239 111,247 L113,342 Q128,351 142,341 Z' },
-  { d: KNEE_L }, { d: KNEE_R },
-  { g: 'calves', d: CALF_L }, { g: 'calves', d: CALF_R },
-  { d: ANKLE_L }, { d: ANKLE_R }, { d: FOOT_L }, { d: FOOT_R },
-];
-
-const BODY_BACK = [
-  { d: HEAD }, { d: NECK },
-  { g: 'traps', d: 'M86,74 Q110,61 134,74 L128,132 Q110,146 92,132 Z' },
-  { g: 'shoulders', d: SHOULDER_L }, { g: 'shoulders', d: SHOULDER_R },
-  { g: 'lats', d: 'M88,100 Q74,136 83,188 L108,172 L108,118 Q96,112 88,100 Z' },
-  { g: 'lats', d: 'M132,100 Q146,136 137,188 L112,172 L112,118 Q124,112 132,100 Z' },
-  { g: 'obliques', d: 'M83,190 L108,174 L108,212 L87,214 Z' },
-  { g: 'obliques', d: 'M137,190 L112,174 L112,212 L133,214 Z' },
-  { g: 'triceps', d: ARM_UPPER_L }, { g: 'triceps', d: ARM_UPPER_R },
-  { g: 'forearms', d: FOREARM_L }, { g: 'forearms', d: FOREARM_R },
-  { d: HAND_L }, { d: HAND_R },
-  { g: 'glutes', d: 'M86,216 Q99,206 109,216 L109,266 Q93,276 81,258 Z' },
-  { g: 'glutes', d: 'M134,216 Q121,206 111,216 L111,266 Q127,276 139,258 Z' },
-  { g: 'hamstrings', d: 'M82,268 Q97,260 109,268 L107,342 Q92,350 79,341 Z' },
-  { g: 'hamstrings', d: 'M138,268 Q123,260 111,268 L113,342 Q128,350 141,341 Z' },
-  { d: KNEE_L }, { d: KNEE_R },
-  { g: 'calves', d: CALF_L }, { g: 'calves', d: CALF_R },
-  { d: ANKLE_L }, { d: ANKLE_R }, { d: FOOT_L }, { d: FOOT_R },
-];
 
 /* ==================================================================
    Boot

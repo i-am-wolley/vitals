@@ -195,6 +195,7 @@ gitignored; your home GPS and the 69 route traces never leave the machine.
 ```
 build/config.py      targets, reference intakes, HR zones, muscle keywords
 build/parse.py       single streaming pass over export.xml -> docs/data/*.json
+build/trace_body.py  one-off: anatomy reference plate -> docs/bodymap.js
 data/manual/         strength.csv (optional, hand-maintained)
 docs/                the published site
   index.html         home: pulse + habit grid
@@ -283,7 +284,20 @@ fat, and one shared start date would misreport three of the four rows.
 
 **Muscle map.** Front and back anatomical SVG, shaded by minutes trained in the
 selected period. Gym sessions map through the Bevel routine name; jogs, runs,
-walks and cycling light the legs automatically.
+cycling and elliptical light the legs automatically. Walking is deliberately
+excluded — a logged stroll is not training stimulus, and counting it buries real
+work under leg minutes.
+
+The figure is **traced from a reference anatomy plate**, not drawn by hand.
+`build/trace_body.py` thresholds the image, separates the muscle bellies from
+the hairline dividers with a morphological opening, finds connected components,
+traces each boundary with a Moore-neighbour walk, simplifies it with
+Ramer–Douglas–Peucker at 0.9 px, and assigns each blob to a muscle group from its
+centroid position within the figure's bounding box. 110 blobs across the two
+views, every one of the 13 groups represented. Run with `--debug` to get a
+colour-coded PNG showing how each blob was classified — the only sane way to
+check the assignments. Output lands in `docs/bodymap.js`; re-run it only if the
+reference image changes.
 
 ### Fuel
 

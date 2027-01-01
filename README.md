@@ -101,6 +101,7 @@ the keyword map in `build/config.py`. Use `|` to separate several groups.
 ```
 build/config.py      targets, reference intakes, zones, muscle keywords
 build/parse.py       streaming parser -> docs/data/*.json
+build/trace_body.py  one-off: traces the anatomy reference into docs/bodymap.js
 data/manual/         strength.csv (optional, yours to maintain)
 docs/                the published site
   index.html         home: pulse + habit grid

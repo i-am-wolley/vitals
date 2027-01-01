@@ -14,3 +14,6 @@ Thumbs.db
 
 # Reference imagery used while drawing the muscle map
 Body reference/
+
+# Debug output from trace_body.py --debug
+build/_debug_*.png
