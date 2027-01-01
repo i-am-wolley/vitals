@@ -332,8 +332,21 @@ def build_workouts(col: Collector):
     return out
 
 
+#: Cardio trains muscle too — a jog is a leg session whether or not it was
+#: labelled one, so these light up the map without needing a routine name.
+#: Walking is deliberately absent: a logged stroll is not training stimulus,
+#: and counting it buries real work under leg minutes.
+CARDIO_MUSCLES = {
+    "Running": ["quads", "hamstrings", "glutes", "calves"],
+    "Cycling": ["quads", "glutes", "calves"],
+    "Elliptical": ["quads", "hamstrings", "glutes", "calves"],
+}
+
+
 def muscles_for(w: dict):
-    """Derive muscle groups from the Bevel routine name."""
+    """Derive muscle groups from the activity type, or the Bevel routine name."""
+    if w["type"] in CARDIO_MUSCLES:
+        return CARDIO_MUSCLES[w["type"]]
     if "Strength" not in w["type"] and "Core" not in w["type"]:
         return []
     brand = (w.get("brand") or "").lower()

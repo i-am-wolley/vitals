@@ -230,6 +230,15 @@ section { margin: 0 0 38px; scroll-margin-top: 86px; }
 .goalbar > i { display: block; height: 100%; border-radius: 3px; background: var(--accent, var(--run)); }
 .goalnote { margin-top: 6px; font-size: 11.5px; color: var(--text-muted); }
 
+/* caption above a small-multiple panel: name, then the change since the season started */
+.panel-cap {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  font-size: 11.5px; color: var(--text-muted); margin-bottom: 1px;
+}
+.panel-cap i { width: 8px; height: 8px; border-radius: 2px; flex: none; align-self: center; }
+.panel-cap b { color: var(--text-primary); font-weight: 640; font-size: 12.5px; }
+.panel-cap span b { font-weight: 640; font-size: 11.5px; }
+
 /* ---------------------------------------------------------------- habits */
 
 /* Three habits across one row: the calendar takes the full card width,
@@ -290,6 +299,15 @@ td.wrap { text-align: left; white-space: normal; min-width: 110px; }
   border-radius: 6px; cursor: pointer; min-height: 24px;
 }
 .tbtn:hover { color: var(--text-primary); border-color: var(--border-2); background: var(--surface-2); }
+
+.exports { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tbtn-inline {
+  appearance: none; background: var(--surface-2);
+  border: 1px solid var(--border); color: var(--text-secondary);
+  font: inherit; font-size: 12px; font-weight: 540;
+  padding: 6px 12px; border-radius: 8px; cursor: pointer; min-height: 30px;
+}
+.tbtn-inline:hover { color: var(--text-primary); border-color: var(--border-2); background: var(--surface-3); }
 
 /* ---------------------------------------------------------------- micros */
 

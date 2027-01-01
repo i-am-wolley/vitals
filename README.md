@@ -6,6 +6,10 @@ the faint comparison bands.
 
 **Live:** https://i-am-wolley.github.io/vitals/
 
+**[PROJECT.md](PROJECT.md)** is the full write-up: what four years of export data
+actually said, every design decision and its reasoning, and the exact definition
+of every number on the page.
+
 ---
 
 ## The weekly loop
