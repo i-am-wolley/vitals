@@ -577,6 +577,25 @@ def calibrate_tdee(rows):
     return out
 
 
+def apply_calibration(rows, calibrated):
+    """Prefer the back-solved burn over the formula wherever we have one.
+
+    The formula is a starting guess; once intake and fat-mass change agree on a
+    number over a 28-day window, that number is the better one to score the
+    day's deficit against.
+    """
+    by_date = {c["d"]: c["tdee"] for c in calibrated}
+    for row in rows:
+        t = by_date.get(row["d"])
+        if t is None:
+            continue
+        row["tdee"] = t
+        row["tdee_src"] = "calibrated"
+        if row.get("kcal_in"):
+            row["balance"] = round(row["kcal_in"] - t)
+    return rows
+
+
 def build_baseline(rows, nights, workouts):
     """Pre-2027 reference: percentile bands, monthly medians, personal bests."""
     hist = [r_ for r_ in rows if r_["d"] < C.SEASON_START]
@@ -643,6 +662,8 @@ def main():
     nutrition = build_nutrition(col)
     body = build_body(col)
     rows = add_energy(build_daily(col, nights, workouts, nutrition, body))
+    tdee = calibrate_tdee(rows)
+    apply_calibration(rows, tdee)
     manual = load_manual_strength()
     baseline = build_baseline(rows, nights, workouts)
 
@@ -679,7 +700,7 @@ def main():
     write("nutrition.json", season_nutrition)
     write("body.json", season_body)
     write("strength_manual.json", season_manual)
-    write("tdee.json", calibrate_tdee(rows))
+    write("tdee.json", tdee)
     write("baseline.json", baseline)
     print("\nSeason rows: %d (from %s)" % (len(season), C.SEASON_START))
 

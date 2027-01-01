@@ -784,7 +784,9 @@ function renderHabits() {
 function habitCard(hb, byDate, yStart, yEnd, cliff) {
   const card = el('div', 'card');
   card.style.setProperty('--accent', hb.accent);
-  card.appendChild(el('h3', null, hb.label));
+  const head = el('div', 'habit-head');
+  head.appendChild(el('h3', null, hb.label));
+  card.appendChild(head);
 
   const first = new Date(dnum(yStart));
   const lead = (first.getUTCDay() + 6) % 7;             // Monday-first
@@ -794,11 +796,9 @@ function habitCard(hb, byDate, yStart, yEnd, cliff) {
   const left = 22, top = 16;
   const w = left + cols * pitch + 4, h = top + 7 * pitch + 6;
 
-  const body = el('div', 'habit-body');
   const holder = el('div', 'habit-cal');
   const svg = S('svg', {
-    viewBox: `0 0 ${w} ${h}`, width: '100%', height: 'auto',
-    style: `max-width:${w * 1.5}px`, role: 'img',
+    viewBox: `0 0 ${w} ${h}`, width: '100%', height: 'auto', role: 'img',
     'aria-label': `${hb.label} calendar for ${yStart.slice(0, 4)}`,
   }, holder);
 
@@ -838,14 +838,10 @@ function habitCard(hb, byDate, yStart, yEnd, cliff) {
     }
   }
 
-  body.appendChild(holder);
-
   const done = countHabit(hb, byDate, yStart, yEnd);
-  const side = el('div', 'habit-side');
-  side.appendChild(el('div', 'habit-count',
-    `<b>${done.days}</b> ${done.days === 1 ? 'day' : 'days'} on<span class="gap"></span><b>${done.streak}</b> longest streak`));
-  body.appendChild(side);
-  card.appendChild(body);
+  head.appendChild(el('div', 'habit-count',
+    `<b>${done.days}</b> ${done.days === 1 ? 'day' : 'days'} · best run <b>${done.streak}</b>`));
+  card.appendChild(holder);
 
   const lg = el('div', 'legend-note');
   const colors = hb.legendColors || (hb.status ? [C.empty, C.good, C.warning, C.critical]
@@ -1233,7 +1229,8 @@ function renderFuel() {
     rows, key: 'balance', label: 'Balance', color: C.fuel,
     colorOf: v => v > 0 ? C.critical : (v <= -T.deficit_band[0] && v >= -T.deficit_band[1]) ? C.good : C.warning,
     target: -T.deficit_kcal, targetLabel: `target −${T.deficit_kcal}`, targetColor: C.good,
-    extra: r => `<div class="tr"><span>Eaten</span><b>${num(r.kcal_in, 0)} kcal</b></div><div class="tr"><span>Burned (est.)</span><b>${num(r.tdee, 0)} kcal</b></div>`,
+    extra: r => `<div class="tr"><span>Eaten</span><b>${num(r.kcal_in, 0)} kcal</b></div>` +
+      `<div class="tr"><span>Burned (${r.tdee_src === 'calibrated' ? 'calibrated' : 'modelled'})</span><b>${num(r.tdee, 0)} kcal</b></div>`,
     emptyMsg: 'Log a day in Bevel and this fills in.',
   });
   buildTable('balance-table', ['Date', 'In', 'Out (est.)', 'Balance'],
@@ -1250,8 +1247,6 @@ function renderFuel() {
     cur.map(r => [r.d, num(r.protein, 1), num(r.carbs, 1), num(r.fat_g, 1), num(r.kcal_in, 0)]));
 
   renderMicros(start, end);
-  renderWindow(start, end);
-  renderTdee();
   $('#range-note').textContent = rangeLabel();
 }
 
@@ -1306,29 +1301,6 @@ function renderMicros(start, end) {
   });
 
   buildTable('micro-table', ['Nutrient', 'Typical day', 'RDA', 'Ceiling', 'Status', 'vs previous'], tableRows);
-}
-
-function renderWindow(start, end) {
-  const rows = D.nutrition.filter(n => n.d >= start && n.d <= end && n.window_h != null)
-    .map(n => ({ d: n.d, window_h: n.window_h, first: n.first_meal, last: n.last_meal }));
-  lineChart($('#window-chart'), {
-    rows, series: [{ key: 'window_h', label: 'Eating window', color: C.fuel }],
-    dp: 1, zero: true, target: 12, targetLabel: '12 h', targetColor: C.warning,
-    extra: r => `<div class="tr"><span>First → last</span><b>${r.first} → ${r.last}</b></div>`,
-    emptyMsg: 'Needs at least two logged items in a day.',
-  });
-}
-
-function renderTdee() {
-  const host = $('#tdee-chart');
-  const rows = D.tdee.filter(r => r.d >= META.season_start);
-  if (!rows.length) {
-    return empty(host, 'Needs about three weeks of daily logging plus three weigh-ins. Until then the dashboard uses a formula estimate.');
-  }
-  lineChart(host, {
-    rows, series: [{ key: 'tdee', label: 'Calibrated burn', color: C.fuel }], dp: 0,
-    extra: r => `<div class="tr"><span>Built from</span><b>${r.n} logged days, ${r.weighins} weigh-ins</b></div>`,
-  });
 }
 
 /* ==================================================================
@@ -1554,7 +1526,7 @@ function renderPage() {
 }
 
 async function boot() {
-  const names = ['meta', 'daily', 'workouts', 'nutrition', 'body', 'strength_manual', 'tdee', 'baseline'];
+  const names = ['meta', 'daily', 'workouts', 'nutrition', 'body', 'strength_manual', 'baseline'];
   const loaded = await Promise.all(names.map(n =>
     fetch(`data/${n}.json`, { cache: 'no-cache' }).then(r => {
       if (!r.ok) throw new Error(`${n}.json — ${r.status}`);

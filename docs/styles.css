@@ -192,7 +192,7 @@ section { margin: 0 0 38px; scroll-margin-top: 86px; }
   position: relative;
 }
 
-.card > h3 {
+.card > h3, .habit-head h3 {
   font-size: 12px; font-weight: 640; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-secondary); margin: 0 0 4px;
 }
@@ -229,28 +229,23 @@ section { margin: 0 0 38px; scroll-margin-top: 86px; }
 
 /* ---------------------------------------------------------------- habits */
 
-/* Calendar on the left at a readable cell size, legend and counts alongside. */
-.habit-body { display: flex; gap: 22px; align-items: flex-start; }
-.habit-cal { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.habit-side { flex: 0 0 132px; border-left: 1px solid var(--border); padding-left: 18px; }
+/* Three habits across one row: the calendar takes the full card width,
+   counts sit beside the title, legend wraps underneath. */
+.habit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.habit-head h3 { margin: 0; }
+.habit-cal { overflow-x: auto; }
 
 .legend-note {
-  display: flex; flex-wrap: wrap; gap: 8px 16px;
-  margin-top: 14px; padding-top: 12px;
+  display: flex; flex-wrap: wrap; gap: 6px 13px;
+  margin-top: 12px; padding-top: 11px;
   border-top: 1px solid var(--border);
-  font-size: 12px; color: var(--text-muted);
+  font-size: 11.5px; color: var(--text-muted);
 }
-.legend-note .key { display: flex; align-items: center; gap: 7px; }
-.legend-note .key i { width: 11px; height: 11px; border-radius: 3px; display: block; flex: none; }
+.legend-note .key { display: flex; align-items: center; gap: 6px; }
+.legend-note .key i { width: 10px; height: 10px; border-radius: 3px; display: block; flex: none; }
 
-.habit-count { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
-.habit-count b { color: var(--text-primary); font-weight: 640; font-size: 17px; }
-.habit-count .gap { display: block; height: 8px; }
-
-@media (max-width: 760px) {
-  .habit-body { flex-direction: column; gap: 12px; }
-  .habit-side { flex: none; border-left: 0; padding-left: 0; }
-}
+.habit-count { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.habit-count b { color: var(--text-primary); font-weight: 640; }
 
 /* ---------------------------------------------------------------- legend */
 
