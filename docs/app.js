@@ -414,12 +414,14 @@ function tile(host, o) {
   v.innerHTML = `${o.value}${o.unit ? `<span class="unit">${o.unit}</span>` : ''}`;
   card.appendChild(v);
 
+  // The context line is always emitted, even when empty, so the bars and
+  // captions below it line up across every tile in the row.
   if (o.delta) {
     const d = el('div', 'delta ' + (o.delta.dir || 'flat'));
     d.innerHTML = `<span>${o.delta.arrow || '—'} ${o.delta.text}</span><span class="ctx">${o.delta.ctx || ''}</span>`;
     card.appendChild(d);
-  } else if (o.note) {
-    card.appendChild(el('div', 'delta flat', `<span class="ctx">${o.note}</span>`));
+  } else {
+    card.appendChild(el('div', 'delta flat', `<span class="ctx">${o.note || '&nbsp;'}</span>`));
   }
 
   if (o.spark && o.spark.length > 1) {
@@ -428,10 +430,12 @@ function tile(host, o) {
     sparkline(s, o.spark, o.accent || C.run);
   }
   if (o.goal) {
+    const wrap = el('div', 'tile-goal');
     const g = el('div', 'goalbar');
     g.appendChild(el('i')).style.width = clamp(o.goal.pct * 100, 0, 100) + '%';
-    card.appendChild(g);
-    card.appendChild(el('div', 'goalnote', o.goal.label));
+    wrap.appendChild(g);
+    wrap.appendChild(el('div', 'goalnote', o.goal.label));
+    card.appendChild(wrap);
   }
   host.appendChild(card);
 }
@@ -643,6 +647,20 @@ function trainingStreak() {
   return { current, longest, last30, last: all[all.length - 1] || null, total: active.size };
 }
 
+/* Body composition reference points. The season's first weigh-in is the
+   baseline for every change figure, so nothing is hard-coded to a stale number. */
+const bodyStart = () => D.body.length ? D.body[0] : null;
+const bodyNow = () => D.body.length ? D.body[D.body.length - 1] : null;
+
+/** Fat mass implied by holding today's lean mass at the target percentage. */
+const targetFatKg = lean => lean * META.targets.body_fat_pct / (100 - META.targets.body_fat_pct);
+
+/** Kilos of fat between here and the target, at unchanged lean mass. */
+function fatToLose(row) {
+  if (!row || row.fat == null || row.lean == null) return null;
+  return Math.max(0, row.fat - targetFatKg(row.lean));
+}
+
 function lastYearCliff() {
   const prev = String(+META.season_start.slice(0, 4) - 1);
   return (D.baseline.cliffs || []).find(c => c.year === prev);
@@ -661,16 +679,17 @@ function renderPulse() {
   $('#pulse-note').textContent = rangeLabel();
 
   // 1 — body fat percentage
-  const bf = pick(D.body, 'bodyfat');
-  const latest = D.body.length ? D.body[D.body.length - 1] : null;
+  const latest = bodyNow();
+  const startBf = bodyStart()?.bodyfat ?? T.body_fat_start;
+  const toLose = fatToLose(latest);
   tile(host, {
     title: 'Body fat', accent: C.body, accentValue: true,
     value: latest ? num(latest.bodyfat, 1) : '—', unit: '%',
     delta: delta(latest?.bodyfat, inRange(D.body, prevDates()).slice(-1)[0]?.bodyfat, { invert: true, dp: 1, unit: '%' }),
-    spark: bf,
+    spark: pick(D.body, 'bodyfat'),
     goal: latest ? {
-      pct: (T.body_fat_start - latest.bodyfat) / (T.body_fat_start - T.body_fat_pct),
-      label: `target ${T.body_fat_pct}% · ${num(latest.fat, 1)} kg of fat today`,
+      pct: (startBf - latest.bodyfat) / (startBf - T.body_fat_pct),
+      label: `under ${T.body_fat_pct}% · ${num(toLose, 1)} kg of fat to lose`,
     } : null,
   });
 
@@ -741,10 +760,16 @@ function renderPulse() {
 
 const HABITS = [
   {
-    id: 'run', label: 'Running', accent: C.run,
-    binary: true, on: r => !!r.run_min,
-    fmt: r => r.run_min ? `${num(r.run_min, 0)} min${r.run_km ? ` · ${num(r.run_km, 2)} km` : ''}` : 'no run',
-    legend: ['no run', 'ran'],
+    // Training is either kind of session — a jog/run or a gym session.
+    id: 'train', label: 'Training', accent: C.run,
+    binary: true, on: r => !!(r.run_min || r.strength_min),
+    fmt: r => {
+      const bits = [];
+      if (r.run_min) bits.push(`${r.run_kind || 'session'} ${num(r.run_min, 0)} min${r.run_km ? ` · ${num(r.run_km, 2)} km` : ''}`);
+      if (r.strength_min) bits.push(`gym ${num(r.strength_min, 0)} min${(r.muscles || []).length ? ` · ${r.muscles.join(', ')}` : ''}`);
+      return bits.join(' + ') || 'rest';
+    },
+    legend: ['rest', 'trained'],
   },
   {
     id: 'fuel', label: 'Nutrition', accent: C.fuel, status: true,
@@ -774,8 +799,8 @@ function renderHabits() {
   $('#habit-note').textContent = `Every day of ${year}. Always the full year — a calendar of one day is just a square.`;
   HABITS.forEach(hb => host.appendChild(habitCard(hb, byDate, yStart, yEnd, cliff)));
 
-  buildTable('habit-table', ['Date', 'Run min', 'Intake kcal', 'Balance', 'Sleep'],
-    D.daily.map(r => [r.d, r.run_min ?? '', r.kcal_in ? num(r.kcal_in, 0) : '',
+  buildTable('habit-table', ['Date', 'Jog/run min', 'Gym min', 'Intake kcal', 'Balance', 'Sleep'],
+    D.daily.map(r => [r.d, r.run_min ?? '', r.strength_min ?? '', r.kcal_in ? num(r.kcal_in, 0) : '',
       r.balance != null ? num(r.balance, 0) : '', r.sleep ? hm(r.sleep) : '']));
 
   renderHabitStats();
@@ -827,7 +852,7 @@ function habitCard(hb, byDate, yStart, yEnd, cliff) {
     rect.addEventListener('mouseleave', hideTip);
   }
 
-  if (cliff && hb.id === 'run') {
+  if (cliff && hb.id === 'train') {
     const doy = Math.round((dnum(`${yStart.slice(0, 4)}-${cliff.last.slice(5)}`) - dnum(yStart)) / 864e5);
     if (doy >= 0 && doy < days) {
       const x = left + Math.floor((lead + doy) / 7) * pitch + cell / 2;
@@ -996,13 +1021,19 @@ function renderLoad(runs) {
   const host = $('#load-chart');
   if (!runs.length) return empty(host, 'Load tracking starts with your first session.');
   const byDate = {}; runs.forEach(w => byDate[w.d] = (byDate[w.d] || 0) + (w.km || 0));
+  const first = runs.map(w => w.d).sort()[0];
   const rows = [];
   for (let d = META.season_start; d <= STATE.anchor; d = addDays(d, 1)) {
+    // The ratio compares a 7-day load to a 28-day average, so it is noise until
+    // there is something like four weeks behind it. One session reads as 4.00.
+    if (dnum(d) - dnum(first) < 14 * 864e5) continue;
     let a = 0, c = 0;
     for (let i = 0; i < 28; i++) { const x = byDate[addDays(d, -i)] || 0; c += x; if (i < 7) a += x; }
     if (c > 0) rows.push({ d, week_km: +a.toFixed(2), acwr: +(a / (c / 4)).toFixed(2) });
   }
-  if (!rows.length) return empty(host, 'Load tracking starts with your first session.');
+  if (!rows.length) {
+    return empty(host, 'The ratio compares this week against the last four, so it starts about two weeks after your first session. Keep jogging and it appears.');
+  }
   lineChart(host, {
     rows, series: [{ key: 'acwr', label: 'Acute : chronic load', color: C.run }],
     target: 1.3, targetLabel: 'ramp ceiling 1.3', targetColor: C.warning, dp: 2, zero: true,
@@ -1052,7 +1083,8 @@ function renderRunLog(runs) {
   // Be explicit about why a column is empty rather than showing silent dashes.
   const thin = runs.filter(w => w.hr_n != null && w.hr_n < 6).length;
   if (thin) {
-    host.appendChild(el('p', 'sub', `Apple's export thins heart rate to roughly one reading every five minutes, so ${thin} of these sessions carry too few points for cardiac drift. Longer sessions will clear the bar; the zone split on short ones is indicative, not precise.`));
+    host.appendChild(el('p', 'sub',
+      `${thin} of these sessions reached the export with only a handful of heart-rate readings — too few for cardiac drift, and their zone split is indicative rather than precise. Densely recorded sessions (hundreds of readings) give both properly.`));
   }
 }
 
@@ -1065,16 +1097,19 @@ function renderBody() {
   const T = META.targets;
   const host = $('#body-tiles'); host.innerHTML = '';
   const rows = D.body;
-  const latest = rows.length ? rows[rows.length - 1] : null;
+  const latest = bodyNow();
+  const first = bodyStart();
+  const startBf = first?.bodyfat ?? T.body_fat_start;
   const prevRow = inRange(rows, prevDates()).slice(-1)[0];
+  const toLose = fatToLose(latest);
 
   tile(host, {
     title: 'Body fat', accent: C.body, accentValue: true,
     value: latest ? num(latest.bodyfat, 1) : '—', unit: '%',
     delta: delta(latest?.bodyfat, prevRow?.bodyfat, { invert: true, dp: 1, unit: '%' }),
     goal: latest ? {
-      pct: (T.body_fat_start - latest.bodyfat) / (T.body_fat_start - T.body_fat_pct),
-      label: `target ${T.body_fat_pct}% by December`,
+      pct: (startBf - latest.bodyfat) / (startBf - T.body_fat_pct),
+      label: `under ${T.body_fat_pct}% by December`,
     } : null,
   });
   tile(host, {
@@ -1086,8 +1121,12 @@ function renderBody() {
   tile(host, {
     title: 'Fat mass', accent: C.body,
     value: latest ? num(latest.fat, 1) : '—', unit: 'kg',
-    note: `the percentage in absolute terms · target ${T.fat_mass_kg} kg`,
+    note: latest ? `${num(toLose, 1)} kg to lose to reach ${T.body_fat_pct}%` : 'no weigh-in yet',
     spark: pick(rows, 'fat'),
+    goal: latest ? {
+      pct: clamp(1 - toLose / Math.max(0.1, (first?.fat ?? latest.fat) - targetFatKg(latest.lean)), 0, 1),
+      label: `target ${num(targetFatKg(latest.lean), 1)} kg at today's lean mass`,
+    } : null,
   });
   tile(host, {
     title: 'Weight', accent: C.body,
@@ -1114,9 +1153,58 @@ function renderBody() {
   });
   buildTable('weight-table', ['Date', 'Weight kg', 'BMI'], rows.map(r => [r.d, num(r.weight, 1), r.bmi ?? '—']));
 
+  renderBodyChange();
   renderMuscles(start, end);
   renderStrengthLog(start, end);
   $('#range-note').textContent = rangeLabel();
+}
+
+/** Movement since the season's first weigh-in, in absolute and relative terms. */
+function renderBodyChange() {
+  const host = $('#body-change');
+  if (!host) return;
+  const b = bodyNow();
+  if (!b) return empty(host, 'Starts with your first weigh-in of the season.');
+  host.innerHTML = '';
+
+  // Each metric finds its own earliest reading: a weigh-in without impedance
+  // gives a weight but no body fat, so a single shared start date would lie.
+  const firstWith = k => D.body.find(r => r[k] != null) || null;
+  const lastWith = k => [...D.body].reverse().find(r => r[k] != null) || null;
+
+  const metrics = [
+    { label: 'Body fat', key: 'bodyfat', dp: 1, absUnit: ' pp', good: 'down' },
+    { label: 'Fat mass', key: 'fat', dp: 2, absUnit: ' kg', good: 'down' },
+    { label: 'Lean mass', key: 'lean', dp: 2, absUnit: ' kg', good: 'up' },
+    { label: 'Weight', key: 'weight', dp: 1, absUnit: ' kg', good: null },
+  ];
+
+  const t = el('table');
+  t.innerHTML = '<thead><tr><th>Metric</th><th>Start</th><th>Now</th><th>Change</th><th>%</th></tr></thead>';
+  const tb = el('tbody');
+  metrics.forEach(m => {
+    const f = firstWith(m.key), l = lastWith(m.key);
+    const av = f ? f[m.key] : null, bv = l ? l[m.key] : null;
+    const same = f && l && f.d === l.d;
+    const d = (av != null && bv != null && !same) ? bv - av : (av != null && bv != null ? 0 : null);
+    const rel = (d != null && av) ? d / av * 100 : null;
+    let cls = 'flat';
+    if (d != null && Math.abs(d) > 1e-9 && m.good) cls = ((d < 0) === (m.good === 'down')) ? 'up' : 'down';
+    const sign = d == null || Math.abs(d) < 1e-9 ? '' : d > 0 ? '+' : '−';
+    tb.appendChild(el('tr', null,
+      `<td>${m.label}</td>` +
+      `<td>${num(av, m.dp)}<small style="display:block;color:${C.muted};font-size:10.5px">${f ? fmtDate(f.d) : ''}</small></td>` +
+      `<td>${num(bv, m.dp)}</td>` +
+      `<td class="${cls}">${d == null ? '—' : sign + num(Math.abs(d), m.dp) + m.absUnit}</td>` +
+      `<td class="${cls}">${rel == null ? '—' : sign + num(Math.abs(rel), 1) + '%'}</td>`));
+  });
+  t.appendChild(tb);
+  host.appendChild(t);
+
+  const toLose = fatToLose(b);
+  host.appendChild(el('p', 'sub', toLose != null && toLose > 0.05
+    ? `Still <b style="color:${C.ink}">${num(toLose, 1)} kg</b> of fat to lose to reach ${META.targets.body_fat_pct}% at today's lean mass. Hold lean above ${META.targets.lean_floor_kg} kg while you do it.`
+    : `At or under ${META.targets.body_fat_pct}%. Hold lean mass above ${META.targets.lean_floor_kg} kg.`));
 }
 
 function renderMuscles(start, end) {
@@ -1137,7 +1225,7 @@ function renderMuscles(start, end) {
   const wrap = el('div', 'bodymap');
   [['Front', BODY_FRONT], ['Back', BODY_BACK]].forEach(([name, parts]) => {
     const fig = el('figure');
-    const svg = S('svg', { viewBox: '0 0 200 460', role: 'img', 'aria-label': `${name} muscle map` }, fig);
+    const svg = S('svg', { viewBox: '0 0 200 470', role: 'img', 'aria-label': `${name} muscle map` }, fig);
     parts.forEach(p => {
       const node = S('path', { d: p.d, class: p.g ? 'muscle' : 'inert', fill: p.g ? shade(p.g) : undefined }, svg);
       if (p.g) {
@@ -1176,8 +1264,8 @@ function renderStrengthLog(start, end) {
   const tb = el('tbody');
   sessions.slice().reverse().forEach(w => {
     tb.appendChild(el('tr', null,
-      `<td>${fmtDate(w.d)}</td><td style="text-align:left">${w.brand || '—'}</td><td>${num(w.min, 0)}</td>` +
-      `<td>${num(w.hr, 0)}</td><td>${num(w.kcal, 0)}</td><td style="text-align:left">${(w.muscles || []).join(', ') || '—'}</td>`));
+      `<td>${fmtDate(w.d)}</td><td class="wrap">${w.brand || '—'}</td><td>${num(w.min, 0)}</td>` +
+      `<td>${num(w.hr, 0)}</td><td>${num(w.kcal, 0)}</td><td class="wrap">${(w.muscles || []).join(', ') || '—'}</td>`));
   });
   t.appendChild(tb); host.appendChild(t);
 }
@@ -1449,64 +1537,63 @@ function renderBanner() {
    silhouette and the data layer are the same shapes.
    ================================================================== */
 
+const HEAD = 'M100,8 C114,8 122,19 122,33 C122,48 114,60 100,60 C86,60 78,48 78,33 C78,19 86,8 100,8 Z';
+const NECK = 'M87,56 L87,72 L113,72 L113,56 Z';
+const SHOULDER_L = 'M72,78 Q50,80 44,100 Q42,119 56,124 Q72,116 78,92 Z';
+const SHOULDER_R = 'M128,78 Q150,80 156,100 Q158,119 144,124 Q128,116 122,92 Z';
+const ARM_UPPER_L = 'M47,106 Q58,112 65,120 L61,166 Q50,172 41,162 Z';
+const ARM_UPPER_R = 'M153,106 Q142,112 135,120 L139,166 Q150,172 159,162 Z';
+const FOREARM_L = 'M41,164 Q50,172 61,167 L58,216 Q47,221 39,213 Z';
+const FOREARM_R = 'M159,164 Q150,172 139,167 L142,216 Q153,221 161,213 Z';
+const HAND_L = 'M39,215 Q48,212 58,217 Q60,234 49,238 Q38,234 39,215 Z';
+const HAND_R = 'M161,215 Q152,212 142,217 Q140,234 151,238 Q162,234 161,215 Z';
+const KNEE_L = 'M71,332 Q85,326 97,332 L97,346 Q85,352 71,346 Z';
+const KNEE_R = 'M129,332 Q115,326 103,332 L103,346 Q115,352 129,346 Z';
+const CALF_L = 'M73,348 Q85,341 96,348 L91,414 Q84,421 77,414 Z';
+const CALF_R = 'M127,348 Q115,341 104,348 L109,414 Q116,421 123,414 Z';
+const SHIN_L = 'M77,416 L91,416 L93,442 Q84,447 76,442 Z';
+const SHIN_R = 'M123,416 L109,416 L107,442 Q116,447 124,442 Z';
+const FOOT_L = 'M75,443 Q85,450 94,445 L96,458 L72,458 Z';
+const FOOT_R = 'M125,443 Q115,450 106,445 L104,458 L128,458 Z';
+
 const BODY_FRONT = [
-  { d: 'M100,12 C112,12 119,22 119,34 C119,47 112,57 100,57 C88,57 81,47 81,34 C81,22 88,12 100,12 Z' },
-  { d: 'M91,54 L91,70 L109,70 L109,54 Z' },
-  { g: 'traps', d: 'M79,71 Q100,62 121,71 L117,82 Q100,75 83,82 Z' },
-  { g: 'shoulders', d: 'M77,75 Q62,77 58,93 Q56,107 65,111 Q75,105 79,87 Z' },
-  { g: 'shoulders', d: 'M123,75 Q138,77 142,93 Q144,107 135,111 Q125,105 121,87 Z' },
-  { g: 'chest', d: 'M81,83 Q95,78 99,81 L99,119 Q83,121 75,109 Q74,93 81,83 Z' },
-  { g: 'chest', d: 'M119,83 Q105,78 101,81 L101,119 Q117,121 125,109 Q126,93 119,83 Z' },
-  { g: 'abs', d: 'M85,123 L115,123 L113,183 Q100,191 87,183 Z' },
-  { g: 'obliques', d: 'M77,119 Q73,151 83,185 L87,183 L85,123 Z' },
-  { g: 'obliques', d: 'M123,119 Q127,151 117,185 L113,183 L115,123 Z' },
-  { g: 'biceps', d: 'M59,97 L71,105 L67,147 L53,143 Z' },
-  { g: 'biceps', d: 'M141,97 L129,105 L133,147 L147,143 Z' },
-  { g: 'forearms', d: 'M53,145 L67,149 L63,197 L47,193 Z' },
-  { g: 'forearms', d: 'M147,145 L133,149 L137,197 L153,193 Z' },
-  { d: 'M46,195 Q55,192 64,196 Q66,212 55,215 Q45,212 46,195 Z' },
-  { d: 'M154,195 Q145,192 136,196 Q134,212 145,215 Q155,212 154,195 Z' },
-  { d: 'M80,186 Q100,197 120,186 L123,214 L77,214 Z' },
-  { g: 'quads', d: 'M78,216 Q88,211 99,216 L97,301 Q86,307 76,300 Z' },
-  { g: 'quads', d: 'M122,216 Q112,211 101,216 L103,301 Q114,307 124,300 Z' },
-  { d: 'M76,303 Q87,299 97,303 L97,313 Q86,317 76,313 Z' },
-  { d: 'M124,303 Q113,299 103,303 L103,313 Q114,317 124,313 Z' },
-  { g: 'calves', d: 'M78,315 Q87,311 96,315 L93,383 Q86,388 81,383 Z' },
-  { g: 'calves', d: 'M122,315 Q113,311 104,315 L107,383 Q114,388 119,383 Z' },
-  { d: 'M80,385 L93,385 L95,412 Q86,417 79,412 Z' },
-  { d: 'M120,385 L107,385 L105,412 Q114,417 121,412 Z' },
-  { d: 'M78,412 Q87,418 96,414 L97,428 L76,428 Z' },
-  { d: 'M122,412 Q113,418 104,414 L103,428 L124,428 Z' },
+  { d: HEAD }, { d: NECK },
+  { g: 'traps', d: 'M74,74 Q100,60 126,74 L120,90 Q100,79 80,90 Z' },
+  { g: 'shoulders', d: SHOULDER_L }, { g: 'shoulders', d: SHOULDER_R },
+  { g: 'chest', d: 'M78,92 Q94,84 99,89 L99,132 Q78,134 68,118 Q67,100 78,92 Z' },
+  { g: 'chest', d: 'M122,92 Q106,84 101,89 L101,132 Q122,134 132,118 Q133,100 122,92 Z' },
+  { g: 'abs', d: 'M83,136 L117,136 L113,204 Q100,214 87,204 Z' },
+  { g: 'obliques', d: 'M72,132 Q67,170 81,206 L87,204 L83,136 Z' },
+  { g: 'obliques', d: 'M128,132 Q133,170 119,206 L113,204 L117,136 Z' },
+  { g: 'biceps', d: ARM_UPPER_L }, { g: 'biceps', d: ARM_UPPER_R },
+  { g: 'forearms', d: FOREARM_L }, { g: 'forearms', d: FOREARM_R },
+  { d: HAND_L }, { d: HAND_R },
+  { d: 'M79,207 Q100,219 121,207 L126,238 L74,238 Z' },
+  { g: 'quads', d: 'M73,240 Q87,232 99,239 L97,330 Q84,338 70,329 Z' },
+  { g: 'quads', d: 'M127,240 Q113,232 101,239 L103,330 Q116,338 130,329 Z' },
+  { d: KNEE_L }, { d: KNEE_R },
+  { g: 'calves', d: CALF_L }, { g: 'calves', d: CALF_R },
+  { d: SHIN_L }, { d: SHIN_R }, { d: FOOT_L }, { d: FOOT_R },
 ];
 
 const BODY_BACK = [
-  { d: 'M100,12 C112,12 119,22 119,34 C119,47 112,57 100,57 C88,57 81,47 81,34 C81,22 88,12 100,12 Z' },
-  { d: 'M91,54 L91,70 L109,70 L109,54 Z' },
-  { g: 'traps', d: 'M79,70 Q100,61 121,70 L117,115 Q100,126 83,115 Z' },
-  { g: 'shoulders', d: 'M77,75 Q62,77 58,93 Q56,107 65,111 Q75,105 79,87 Z' },
-  { g: 'shoulders', d: 'M123,75 Q138,77 142,93 Q144,107 135,111 Q125,105 121,87 Z' },
-  { g: 'lats', d: 'M79,93 Q70,122 77,163 L97,152 L97,106 Q87,102 79,93 Z' },
-  { g: 'lats', d: 'M121,93 Q130,122 123,163 L103,152 L103,106 Q113,102 121,93 Z' },
-  { g: 'obliques', d: 'M77,165 L97,154 L97,186 L80,188 Z' },
-  { g: 'obliques', d: 'M123,165 L103,154 L103,186 L120,188 Z' },
-  { g: 'triceps', d: 'M59,97 L71,105 L67,147 L53,143 Z' },
-  { g: 'triceps', d: 'M141,97 L129,105 L133,147 L147,143 Z' },
-  { g: 'forearms', d: 'M53,145 L67,149 L63,197 L47,193 Z' },
-  { g: 'forearms', d: 'M147,145 L133,149 L137,197 L153,193 Z' },
-  { d: 'M46,195 Q55,192 64,196 Q66,212 55,215 Q45,212 46,195 Z' },
-  { d: 'M154,195 Q145,192 136,196 Q134,212 145,215 Q155,212 154,195 Z' },
-  { g: 'glutes', d: 'M79,190 Q89,184 99,190 L99,233 Q86,240 77,228 Z' },
-  { g: 'glutes', d: 'M121,190 Q111,184 101,190 L101,233 Q114,240 123,228 Z' },
-  { g: 'hamstrings', d: 'M77,235 Q88,230 99,235 L97,301 Q86,306 78,301 Z' },
-  { g: 'hamstrings', d: 'M123,235 Q112,230 101,235 L103,301 Q114,306 122,301 Z' },
-  { d: 'M76,303 Q87,299 97,303 L97,313 Q86,317 76,313 Z' },
-  { d: 'M124,303 Q113,299 103,303 L103,313 Q114,317 124,313 Z' },
-  { g: 'calves', d: 'M78,315 Q87,311 96,315 L93,383 Q86,388 81,383 Z' },
-  { g: 'calves', d: 'M122,315 Q113,311 104,315 L107,383 Q114,388 119,383 Z' },
-  { d: 'M80,385 L93,385 L95,412 Q86,417 79,412 Z' },
-  { d: 'M120,385 L107,385 L105,412 Q114,417 121,412 Z' },
-  { d: 'M79,414 Q87,419 95,415 L96,427 L78,427 Z' },
-  { d: 'M121,414 Q113,419 105,415 L104,427 L122,427 Z' },
+  { d: HEAD }, { d: NECK },
+  { g: 'traps', d: 'M74,72 Q100,58 126,72 L121,124 Q100,136 79,124 Z' },
+  { g: 'shoulders', d: SHOULDER_L }, { g: 'shoulders', d: SHOULDER_R },
+  { g: 'lats', d: 'M78,96 Q66,128 74,176 L97,162 L97,112 Q86,106 78,96 Z' },
+  { g: 'lats', d: 'M122,96 Q134,128 126,176 L103,162 L103,112 Q114,106 122,96 Z' },
+  { g: 'obliques', d: 'M74,178 L97,164 L97,204 L78,206 Z' },
+  { g: 'obliques', d: 'M126,178 L103,164 L103,204 L122,206 Z' },
+  { g: 'triceps', d: ARM_UPPER_L }, { g: 'triceps', d: ARM_UPPER_R },
+  { g: 'forearms', d: FOREARM_L }, { g: 'forearms', d: FOREARM_R },
+  { d: HAND_L }, { d: HAND_R },
+  { g: 'glutes', d: 'M77,208 Q89,200 99,208 L99,254 Q85,262 74,248 Z' },
+  { g: 'glutes', d: 'M123,208 Q111,200 101,208 L101,254 Q115,262 126,248 Z' },
+  { g: 'hamstrings', d: 'M74,256 Q87,249 99,256 L97,330 Q84,337 71,329 Z' },
+  { g: 'hamstrings', d: 'M126,256 Q113,249 101,256 L103,330 Q116,337 129,329 Z' },
+  { d: KNEE_L }, { d: KNEE_R },
+  { g: 'calves', d: CALF_L }, { g: 'calves', d: CALF_R },
+  { d: SHIN_L }, { d: SHIN_R }, { d: FOOT_L }, { d: FOOT_R },
 ];
 
 /* ==================================================================

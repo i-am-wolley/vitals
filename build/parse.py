@@ -505,6 +505,7 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
             "vo2max": r(vo2_by.get(d), 2),
             "run_km": r(sum(w["km"] or 0 for w in runs), 2) if runs else None,
             "run_min": r(sum(w["min"] for w in runs), 1) if runs else None,
+            "run_kind": next((w["kind"] for w in runs if w["kind"]), None),
             "strength_min": r(sum(w["min"] for w in strength), 1) if strength else None,
             "muscles": sorted({m for w in strength for m in w["muscles"]}) or None,
             "workout_kcal": r(sum(w["kcal"] or 0 for w in ws), 0) if ws else None,

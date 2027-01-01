@@ -23,12 +23,11 @@ ZONES = [
 
 # ---------------------------------------------------------------- targets
 TARGETS = {
-    # Fat-first body composition, reported as a percentage. Weight is an
-    # output, not a goal; the lean floor is what stops a cut eating muscle.
-    "body_fat_pct": 13.5,
-    "body_fat_start": 16.0,
-    "fat_mass_kg": 8.8,
-    "fat_mass_start": 11.2,
+    # Body fat percentage is the goal; the lean floor is what stops the cut
+    # eating muscle. The fat-mass figure the dashboard shows is derived from
+    # these two at display time, not hard-coded, so it tracks real lean mass.
+    "body_fat_pct": 15.0,
+    "body_fat_start": 16.4,      # fallback only — the first season reading wins
     "lean_floor_kg": 58.0,
 
     # Stamina
