@@ -1,0 +1,13 @@
+# The raw Apple Health export — ~1.1 GB, and it carries your name, date of
+# birth and GPS traces. It never belongs in a public repo. The build reads it
+# locally and emits only the identity-stripped JSON in docs/data/.
+Apple Health Data/
+*.zip
+
+# Intermediate CSVs from exploratory analysis
+derived/
+
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
