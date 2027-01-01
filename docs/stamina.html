@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Stamina — Vitals</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#9889;</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="stamina">
+
+<header class="top" id="top"></header>
+
+<div class="wrap">
+  <section>
+    <div class="section-head" style="--accent:#2a78d6">
+      <h2>Stamina</h2>
+      <span class="note" id="range-note"></span>
+    </div>
+    <p class="page-intro">
+      Everything on record so far is a <b>jog</b> &mdash; 8.5 to 10 min/km at 147&ndash;160&nbsp;bpm. The ladder below builds
+      from that rather than pretending the starting point is running. Efficiency factor is metres covered
+      per minute, per heartbeat: it rises as the engine grows, whatever the pace.
+    </p>
+    <div class="grid g4" id="stamina-tiles"></div>
+  </section>
+
+  <section>
+    <div class="grid g23">
+      <div class="card">
+        <h3>Efficiency factor</h3>
+        <p class="sub">Steady efforts only &mdash; 8&nbsp;min and 800&nbsp;m minimum, so short bursts can&rsquo;t flatter the number.</p>
+        <button class="tbtn" data-table="ef-table">Table</button>
+        <div id="ef-chart"></div>
+        <div class="tablewrap" id="ef-table"></div>
+      </div>
+      <div class="card">
+        <h3>Weekly volume &amp; load ratio</h3>
+        <p class="sub">Acute&nbsp;:&nbsp;chronic load. Outside 0.8&ndash;1.3 is where ramps turn into injuries.</p>
+        <button class="tbtn" data-table="load-table">Table</button>
+        <div id="load-chart"></div>
+        <div class="tablewrap" id="load-table"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid g23">
+      <div class="card">
+        <h3>Where the heart actually works</h3>
+        <p class="sub">Share of session minutes per zone. The target is easy-heavy: 80&nbsp;% in Z1&ndash;Z2.</p>
+        <button class="tbtn" data-table="zone-table">Table</button>
+        <div id="zone-chart"></div>
+        <div class="tablewrap" id="zone-table"></div>
+      </div>
+      <div class="card">
+        <h3>Quarterly checkpoints</h3>
+        <p class="sub">Jog first, run later. Each target is set from your own baseline.</p>
+        <div class="quarters" id="quarters"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h3>Every session</h3>
+      <p class="sub">Tagged jog or run by pace. Cardiac drift is the second half&rsquo;s heart rate against the first &mdash; under 5&nbsp;% means the aerobic base is holding.</p>
+      <div class="card-scroll"><div id="run-log"></div></div>
+    </div>
+  </section>
+
+  <div class="onward" id="onward"></div>
+  <footer><p id="foot-meta"></p></footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

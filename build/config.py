@@ -23,11 +23,13 @@ ZONES = [
 
 # ---------------------------------------------------------------- targets
 TARGETS = {
-    # Fat-first body composition. Weight is an output, not a goal.
+    # Fat-first body composition, reported as a percentage. Weight is an
+    # output, not a goal; the lean floor is what stops a cut eating muscle.
+    "body_fat_pct": 13.5,
+    "body_fat_start": 16.0,
     "fat_mass_kg": 8.8,
     "fat_mass_start": 11.2,
     "lean_floor_kg": 58.0,
-    "body_fat_pct": 13.5,
 
     # Stamina
     "ef": 0.95,                       # efficiency factor, m/min per bpm
@@ -50,12 +52,21 @@ TARGETS = {
     "deficit_band": (150, 500),       # green band
 }
 
-# Quarterly stamina checkpoints.
+# A session slower than this is a jog, not a run. At 8.5-10 min/km today,
+# everything on record is a jog — the ladder below builds from there rather
+# than pretending the starting point is running.
+JOG_PACE_MIN_PER_KM = 7.0
+
+# Quarterly stamina checkpoints: jog first, run later.
 QUARTERLY = [
-    {"q": "Q1", "longest_km": 3.0, "ef": 0.78, "vo2max": 38.0, "z2": 0.60},
-    {"q": "Q2", "longest_km": 5.0, "ef": 0.85, "vo2max": 40.0, "z2": 0.70},
-    {"q": "Q3", "longest_km": 8.0, "ef": 0.90, "vo2max": 41.0, "z2": 0.75},
-    {"q": "Q4", "longest_km": 10.0, "ef": 0.95, "vo2max": 42.0, "z2": 0.80},
+    {"q": "Q1", "phase": "Jog", "longest_km": 3.0, "ef": 0.78, "vo2max": 38.0, "z2": 0.60,
+     "note": "continuous jog, no walk breaks"},
+    {"q": "Q2", "phase": "Jog", "longest_km": 5.0, "ef": 0.85, "vo2max": 40.0, "z2": 0.70,
+     "note": "same jog pace, longer"},
+    {"q": "Q3", "phase": "Jog → run", "longest_km": 8.0, "ef": 0.90, "vo2max": 41.0, "z2": 0.75,
+     "note": "pace drops under 7:00 /km"},
+    {"q": "Q4", "phase": "Run", "longest_km": 10.0, "ef": 0.95, "vo2max": 42.0, "z2": 0.80,
+     "note": "continuous, at running pace"},
 ]
 
 # ---------------------------------------------------------------- energy model

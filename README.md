@@ -24,16 +24,23 @@ numbers and muscle-group labels, nothing else.
 
 ---
 
-## What it tracks
+## The pages
 
-| Section | Reads from | Notes |
+**Home** carries the five pulse tiles and the habit grid. The other four are one
+click away, and the Today / 7 days / Month / Year control at the top applies to
+all of them — it rides along in the URL, so switching pages keeps the window you
+were looking at.
+
+| Page | Reads from | Notes |
 |---|---|---|
-| **Pulse** | everything | Five headline numbers with progress against season targets |
-| **Habit grid** | everything | Calendar squares per habit, with last year's stopping point marked |
-| **Stamina** | watch, during runs | Efficiency factor, zones, load ratio, cardiac drift, VO₂max |
-| **Body** | ActivX scale | Fat mass and lean mass tracked separately; muscle map from routine names |
-| **Fuel** | Bevel | Macros, 29 micronutrients, energy balance, eating window |
+| **Home** | everything | Five headline numbers; habit calendars for running, nutrition and sleep, with last year's stopping point marked |
+| **Stamina** | watch, during sessions | Efficiency factor, zones, load ratio, VO₂max; every session tagged jog or run by pace |
+| **Body** | ActivX scale | Body fat % against a lean-mass floor; muscle map from routine names |
+| **Fuel** | Bevel | Deficit against target, macros, 29 micronutrients, eating window |
 | **Recovery** | watch, overnight | Duration, stages, sleeping HR, HRV, bed/wake consistency |
+
+The habit grid always shows the whole year regardless of the range control — a
+calendar of a single day is just a square.
 
 Because the watch is worn for sleep and workouts only, all-day metrics (stand
 hours, exercise minutes, active energy outside workouts) are deliberately absent.
@@ -48,15 +55,22 @@ samples — more stable than Apple's figure and unaffected by daytime wear.
 Set in `build/config.py`, derived from four years of the user's own data rather
 than generic advice.
 
-- **Body** — fat mass 11.2 → 8.8 kg while holding lean mass at or above 58 kg.
+- **Body** — body fat 16 % → 13.5 %, with lean mass held at or above 58 kg.
   Weight is shown as an output. Chasing 65 kg at 15 % body fat would mean
-  shedding roughly 3.75 kg of muscle, so fat mass is the metric that is scored.
+  shedding roughly 3.75 kg of muscle, so the lean floor is what makes the
+  percentage target mean something.
 - **Stamina** — efficiency factor 0.70 → 0.95, VO₂max to 42, longest continuous
-  run to 10 km, and 80 % of run minutes in Z1–Z2.
+  effort to 10 km, and 80 % of session minutes in Z1–Z2. Jog first, run later:
+  everything on record so far is 8.5–10 min/km, and anything slower than
+  7:00 min/km is tagged a jog. The quarterly ladder builds from there.
 - **Daily** — 7 h sleep, 125 g protein, 30 g fiber, a 150–500 kcal deficit.
 
 Bioimpedance reports body fat in whole percents, so the dashboard reads rolling
 averages and trends rather than individual readings.
+
+Two measurement limits worth knowing: Apple's export thins heart rate to about
+one reading every five minutes, so short sessions carry too few points for
+cardiac drift and their zone split is indicative rather than precise.
 
 ---
 
@@ -85,9 +99,10 @@ build/config.py      targets, reference intakes, zones, muscle keywords
 build/parse.py       streaming parser -> docs/data/*.json
 data/manual/         strength.csv (optional, yours to maintain)
 docs/                the published site
-  index.html
-  app.js             no dependencies; every chart is hand-built SVG
-  styles.css
+  index.html         home: pulse + habit grid
+  stamina.html  body.html  fuel.html  recovery.html
+  app.js             shared by all five; no dependencies, every chart hand-built SVG
+  styles.css         light theme; series colours validated against the white surface
   data/*.json        generated — do not edit
 update.bat           the weekly one-click refresh
 ```

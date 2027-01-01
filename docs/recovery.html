@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Recovery — Vitals</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#9889;</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="recovery">
+
+<header class="top" id="top"></header>
+
+<div class="wrap">
+  <section>
+    <div class="section-head" style="--accent:#4a3aa7">
+      <h2>Recovery</h2>
+      <span class="note" id="range-note"></span>
+    </div>
+    <p class="page-intro">
+      Your bedtime has been steady for three years &mdash; median 23:50, up at 07:15. You don&rsquo;t have a
+      consistency problem, you are about 35 minutes short. Sleeping heart rate is computed here from
+      overnight samples rather than taken from Apple&rsquo;s resting figure, which needs all-day wear to mean anything.
+    </p>
+    <div class="grid g4" id="sleep-tiles"></div>
+  </section>
+
+  <section>
+    <div class="grid g32">
+      <div class="card">
+        <h3>Sleep duration</h3>
+        <p class="sub">Against the 7-hour target and your 2023&ndash;26 range.</p>
+        <button class="tbtn" data-table="sleep-table">Table</button>
+        <div id="sleep-chart"></div>
+        <div class="tablewrap" id="sleep-table"></div>
+      </div>
+      <div class="card">
+        <h3>Stage composition</h3>
+        <p class="sub">Deep and REM are the restorative fractions.</p>
+        <button class="tbtn" data-table="stage-table">Table</button>
+        <div id="stage-chart"></div>
+        <div class="tablewrap" id="stage-table"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid g3">
+      <div class="card">
+        <h3>Sleeping heart rate</h3>
+        <p class="sub">Falls as the aerobic base grows.</p>
+        <div id="shr-chart"></div>
+      </div>
+      <div class="card">
+        <h3>Heart rate variability</h3>
+        <p class="sub">Overnight SDNN. The week-to-week move matters more than any one night.</p>
+        <div id="hrv-chart"></div>
+      </div>
+      <div class="card">
+        <h3>Bed and wake times</h3>
+        <p class="sub">Each bar is one night. Tighter is better.</p>
+        <div id="clock-chart"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="onward" id="onward"></div>
+  <footer><p id="foot-meta"></p></footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -312,6 +312,8 @@ def build_workouts(col: Collector):
             "d": w["date"],
             "t": w["local"],
             "type": w["type"],
+            "kind": None if (w["type"] != "Running" or pace is None)
+                    else ("jog" if pace >= C.JOG_PACE_MIN_PER_KM else "run"),
             "min": w["min"],
             "km": r(dist, 2),
             "pace": pace,
@@ -320,6 +322,7 @@ def build_workouts(col: Collector):
             "kcal": r(kcal, 0),
             "ef": ef,
             "drift": drift,
+            "hr_n": len(samples),
             "brand": w["brand"],
             "source": w["source"],
             "indoor": w["indoor"],
@@ -662,6 +665,7 @@ def main():
         "season_start": C.SEASON_START,
         "age": C.AGE, "height_cm": C.HEIGHT_CM, "max_hr": C.MAX_HR,
         "zones": [{"z": z, "lo": round(lo * C.MAX_HR), "hi": round(hi * C.MAX_HR)} for z, lo, hi in C.ZONES],
+        "jog_pace": C.JOG_PACE_MIN_PER_KM,
         "targets": {k: list(v) if isinstance(v, tuple) else v for k, v in C.TARGETS.items()},
         "quarterly": C.QUARTERLY,
         "micros": [{"key": k, "label": l, "unit": u, "rda": rda, "ceiling": ceil}

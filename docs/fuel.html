@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Fuel — Vitals</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#9889;</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="fuel">
+
+<header class="top" id="top"></header>
+
+<div class="wrap">
+  <section>
+    <div class="section-head" style="--accent:#1baf7a">
+      <h2>Fuel</h2>
+      <span class="note" id="range-note"></span>
+    </div>
+    <p class="page-intro">
+      The question here is deficit against target, not whether you logged. With the watch off during the day,
+      burn is modelled &mdash; basal rate, a step-based movement cost, plus measured workout energy &mdash; then
+      re-solved against what actually happened to your fat mass once there is enough history.
+    </p>
+    <div class="grid g4" id="fuel-tiles"></div>
+  </section>
+
+  <section>
+    <div class="grid g32">
+      <div class="card">
+        <h3>Deficit against target</h3>
+        <p class="sub">Each bar is a day&rsquo;s gap between intake and burn. Below the line is a deficit.</p>
+        <button class="tbtn" data-table="balance-table">Table</button>
+        <div id="balance-chart"></div>
+        <div class="tablewrap" id="balance-table"></div>
+      </div>
+      <div class="card">
+        <h3>Macros</h3>
+        <p class="sub">Grams per day. Protein carries the lean-mass floor.</p>
+        <button class="tbtn" data-table="macro-table">Table</button>
+        <div id="macro-chart"></div>
+        <div class="tablewrap" id="macro-table"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h3>Micronutrients</h3>
+      <p class="sub">A typical day in this period (median, so one mis-scaled food entry can&rsquo;t skew it) against reference intake, with the direction of travel versus the period before.</p>
+      <button class="tbtn" data-table="micro-table">Table</button>
+      <div class="micro-grid" id="micro-grid"></div>
+      <div class="tablewrap" id="micro-table"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Eating window</h3>
+        <p class="sub">First to last logged food, by day.</p>
+        <div id="window-chart"></div>
+      </div>
+      <div class="card">
+        <h3>Calibrated burn</h3>
+        <p class="sub">Back-solved from intake against fat-mass change over rolling 28-day windows.</p>
+        <div id="tdee-chart"></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="onward" id="onward"></div>
+  <footer><p id="foot-meta"></p></footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

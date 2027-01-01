@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<title>Body — Vitals</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#9889;</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="body">
+
+<header class="top" id="top"></header>
+
+<div class="wrap">
+  <section>
+    <div class="section-head" style="--accent:#eb6834">
+      <h2>Body</h2>
+      <span class="note" id="range-note"></span>
+    </div>
+    <p class="page-intro">
+      Body fat percentage is the target. Weight is an output &mdash; it can&rsquo;t tell you whether a kilo came off
+      fat or muscle, which is why lean mass gets its own line and its own floor. The ActivX scale reports
+      body fat in whole percents, so everything here reads as a trend, never as a single reading.
+    </p>
+    <div class="grid g4" id="body-tiles"></div>
+  </section>
+
+  <section>
+    <div class="grid g32">
+      <div class="card">
+        <h3>Body fat and lean mass</h3>
+        <p class="sub">Two scales, two plots. One falls, one holds &mdash; that combination is the whole goal.</p>
+        <button class="tbtn" data-table="body-table">Table</button>
+        <div id="body-chart"></div>
+        <div class="tablewrap" id="body-table"></div>
+      </div>
+      <div class="card">
+        <h3>Trained this period</h3>
+        <p class="sub">Shaded by session volume. Grey means untouched.</p>
+        <div id="muscle-map"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Weight</h3>
+        <p class="sub">Shown against your 2023&ndash;26 range. An output, not a target.</p>
+        <button class="tbtn" data-table="weight-table">Table</button>
+        <div id="weight-chart"></div>
+        <div class="tablewrap" id="weight-table"></div>
+      </div>
+      <div class="card">
+        <h3>Strength sessions</h3>
+        <p class="sub">Muscle groups come from the routine name Bevel writes into Health.</p>
+        <div class="card-scroll"><div id="strength-log"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="onward" id="onward"></div>
+  <footer><p id="foot-meta"></p></footer>
+</div>
+
+<div id="tip" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
