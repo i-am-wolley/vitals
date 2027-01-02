@@ -301,16 +301,30 @@ reference image changes.
 
 ### Fuel
 
-**Energy burn** is modelled, because the watch is off during the day:
-Mifflin–St Jeor basal rate × 1.15, plus a step cost of 0.00055 kcal per step per
-kg, plus measured workout energy.
+**Energy burn** is modelled rather than read from Health, for two measured
+reasons. On 1 Jan 2027 the export carried **two** full days of resting burn for a
+single day — 1,688 kcal from the watch across 1,127 records and 1,637 kcal
+written by ActivX in one record, summing to 3,325. And Apple's active energy only
+covers the hours the watch was worn: 330 kcal that day, of which the jog alone
+was 216, leaving 114 kcal for 6,428 steps — roughly half their real cost.
 
-Then it **self-corrects**. Over rolling 28-day windows with at least 21 days of
-logging and three weigh-ins, the real figure is back-solved from intake against
-fat-mass change (7,700 kcal per kg of fat), fitted as a line through the weigh-ins
-rather than trusting two endpoints. Where a calibrated figure exists it replaces
-the formula for that day's deficit, and the tooltip says which was used. This
-moved the 2026 average deficit from −948 to −759 kcal/day.
+So: Mifflin–St Jeor basal rate × 1.15, plus a step cost of 0.00055 kcal per step
+per kg, plus **measured** workout energy from the workout windows only. All-day
+active energy is deliberately unused. The sanity check is that Mifflin gives
+1,613 kcal against the watch's own 1,688 on a day it was worn properly — within
+5 %.
+
+Then the **level** self-corrects. Over rolling 28-day windows with at least 21
+days of logging and three weigh-ins carrying body fat, the true figure is
+back-solved from intake against fat-mass change (7,700 kcal per kg), fitted as a
+line through the weigh-ins rather than trusting two endpoints. That yields a
+correction **factor**, clamped to 0.75–1.35, applied to each day's modelled
+figure.
+
+The factor matters: an earlier version substituted the window's flat average,
+which priced a 15 km hike and a desk day identically. Scaling preserves the
+day-to-day shape the model gets right and fixes only the systematic level the
+model guesses at.
 
 **Four balance states**, not three:
 

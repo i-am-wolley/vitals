@@ -548,6 +548,7 @@ def add_energy(rows):
         workout_kcal = row.get("workout_kcal") or 0
         tdee = bmr * C.SEDENTARY_FACTOR + step_kcal + workout_kcal
         row["bmr"] = round(bmr)
+        row["tdee_model"] = round(tdee)      # kept so calibration can scale it
         row["tdee"] = round(tdee)
         if row.get("kcal_in"):
             row["balance"] = round(row["kcal_in"] - tdee)
@@ -587,26 +588,37 @@ def calibrate_tdee(rows):
             continue
         slope = sum((xs[j] - mx) * (ys[j] - my) for j in range(n)) / denom  # kg fat/day
         tdee = st.mean(ins) - slope * C.KCAL_PER_KG_FAT
-        out.append({"d": dates[i], "tdee": round(tdee), "n": len(ins), "weighins": n})
+        model_mean = st.mean(by_date[d]["tdee_model"] for d in window)
+        if model_mean <= 0:
+            continue
+        # A correction factor on the model, not a replacement for it. Clamped so
+        # one bad impedance reading can't drag the whole window somewhere silly.
+        factor = min(1.35, max(0.75, tdee / model_mean))
+        out.append({"d": dates[i], "tdee": round(tdee), "n": len(ins), "weighins": n,
+                    "model_mean": round(model_mean), "factor": round(factor, 4)})
     return out
 
 
 def apply_calibration(rows, calibrated):
-    """Prefer the back-solved burn over the formula wherever we have one.
+    """Correct the model's *level* from measured fat-mass change, per day.
 
-    The formula is a starting guess; once intake and fat-mass change agree on a
-    number over a 28-day window, that number is the better one to score the
-    day's deficit against.
+    The formula gets the shape of a day right — a long jog costs more than a
+    desk day — but its overall level rests on an assumed activity factor and a
+    step cost. Fat-mass change over a 28-day window measures that level
+    directly, so the window yields a correction factor which is applied to each
+    day's modelled figure. Substituting the window's flat average instead would
+    price a hiking day and a sedentary one identically.
     """
-    by_date = {c["d"]: c["tdee"] for c in calibrated}
+    by_date = {c["d"]: c["factor"] for c in calibrated}
     for row in rows:
-        t = by_date.get(row["d"])
-        if t is None:
+        factor = by_date.get(row["d"])
+        if factor is None:
             continue
-        row["tdee"] = t
+        row["tdee"] = round(row["tdee_model"] * factor)
         row["tdee_src"] = "calibrated"
+        row["tdee_factor"] = factor
         if row.get("kcal_in"):
-            row["balance"] = round(row["kcal_in"] - t)
+            row["balance"] = round(row["kcal_in"] - row["tdee"])
     return rows
 
 
