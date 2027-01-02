@@ -74,6 +74,7 @@ def r(x, n=2):
 class Collector:
     def __init__(self):
         self.hr = []                                   # (ts, bpm)
+        self.steps = []                                # (ts, count), for workout overlap
         self.hrv = []                                  # (ts, ms)
         self.resp = []                                 # (ts, rpm)
         self.daily = collections.defaultdict(lambda: collections.defaultdict(float))
@@ -111,6 +112,8 @@ class Collector:
                        "ActiveEnergyBurned", "BasalEnergyBurned", "AppleExerciseTime"):
             if val:
                 self.daily[d][short] += val
+                if short == "StepCount":
+                    self.steps.append((epoch(sd), val))
         elif short == "BodyMass" and val:
             self.body[d]["weight"] = val
         elif short == "BodyFatPercentage" and val:
@@ -476,6 +479,27 @@ def build_body(col: Collector):
     return rows
 
 
+def steps_in_workouts(col: Collector, workouts):
+    """Steps taken inside a workout window, per day.
+
+    The watch already measures the energy of those minutes directly, so charging
+    the same steps again through the movement model counts them twice. On
+    1 Jan 2027 that was 4,465 of 6,428 steps. Records are attributed by start
+    time; one straddling a boundary lands where it began, which at this
+    granularity is immaterial.
+    """
+    import bisect
+    samples = sorted(col.steps)
+    keys = [t for t, _ in samples]
+    out = collections.defaultdict(float)
+    for w in workouts:
+        i = bisect.bisect_left(keys, w["start"])
+        while i < len(samples) and samples[i][0] < w["end"]:
+            out[w["date"]] += samples[i][1]
+            i += 1
+    return out
+
+
 def build_daily(col: Collector, nights, workouts, nutrition, body):
     """One row per calendar day, everything joined."""
     night_by = {n["d"]: n for n in nights}
@@ -486,6 +510,7 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
     wk_by = collections.defaultdict(list)
     for w in workouts:
         wk_by[w["d"]].append(w)
+    wk_steps = steps_in_workouts(col, col.workouts)
 
     dates = set(col.daily) | set(night_by) | set(nut_by) | set(body_by) | set(wk_by)
     rows = []
@@ -500,6 +525,7 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
         rows.append({
             "d": d,
             "steps": r(dd.get("StepCount"), 0),
+            "steps_workout": r(min(wk_steps.get(d, 0), dd.get("StepCount") or 0), 0),
             "km": r(dd.get("DistanceWalkingRunning"), 2),
             "flights": r(dd.get("FlightsClimbed"), 0),
             "active_kcal": r(dd.get("ActiveEnergyBurned"), 0),
@@ -537,17 +563,31 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
 
 
 def add_energy(rows):
-    """Estimated TDEE and balance. Weight is carried forward between weigh-ins."""
+    """TDEE as BMR + TEF + NEAT + EAT, each component kept for inspection.
+
+    Weight is carried forward between weigh-ins.
+    """
     last_w = None
     for row in rows:
         if row.get("weight"):
             last_w = row["weight"]
         w = last_w or 70.0
+
         bmr = 10 * w + 6.25 * C.HEIGHT_CM - 5 * C.AGE + 5
-        step_kcal = (row.get("steps") or 0) * C.KCAL_PER_STEP_PER_KG * w
-        workout_kcal = row.get("workout_kcal") or 0
-        tdee = bmr * C.SEDENTARY_FACTOR + step_kcal + workout_kcal
+        neat_steps = max(0, (row.get("steps") or 0) - (row.get("steps_workout") or 0))
+        neat = neat_steps * C.NET_KCAL_PER_STEP_PER_KG * w
+        eat = row.get("workout_kcal") or 0
+
+        # TEF is a share of what was eaten. With nothing logged there is nothing
+        # to digest, so fall back to a share of the rest.
+        tef = C.TEF_FRACTION * (row["kcal_in"] if row.get("kcal_in") else bmr + neat + eat)
+
+        tdee = bmr + tef + neat + eat
         row["bmr"] = round(bmr)
+        row["tef"] = round(tef)
+        row["neat"] = round(neat)
+        row["neat_steps"] = round(neat_steps)
+        row["eat"] = round(eat)
         row["tdee_model"] = round(tdee)      # kept so calibration can scale it
         row["tdee"] = round(tdee)
         if row.get("kcal_in"):

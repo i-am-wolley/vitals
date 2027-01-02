@@ -69,9 +69,23 @@ QUARTERLY = [
 ]
 
 # ---------------------------------------------------------------- energy model
-# TDEE = BMR x SEDENTARY + step cost + workout active energy.
-SEDENTARY_FACTOR = 1.15               # includes thermic effect of food
-KCAL_PER_STEP_PER_KG = 0.00055        # ~0.039 kcal/step at 70 kg
+# Built from components that do not overlap:
+#
+#   TDEE = BMR + TEF + NEAT + EAT
+#
+#   BMR   Mifflin-St Jeor, covering all 24 hours of resting metabolism
+#   TEF   thermic effect of food, ~10% of what was eaten
+#   NEAT  non-exercise movement, from steps taken OUTSIDE workout windows
+#   EAT   measured active energy from the watch, inside workout windows
+#
+# Two things make the components additive rather than double-counted. Steps
+# logged during a workout are excluded from NEAT, because the watch has already
+# measured that effort directly — on 1 Jan 2027 that was 4,465 of 6,428 steps.
+# And the step cost below is NET of resting metabolism, since BMR already covers
+# the whole day: walking is ~3.3 METs gross, so ~2.3 METs net, which at roughly
+# 110 steps a minute works out at 0.00035 kcal per step per kg.
+TEF_FRACTION = 0.10
+NET_KCAL_PER_STEP_PER_KG = 0.00035    # ~0.025 kcal/step at 70 kg, above resting
 KCAL_PER_KG_FAT = 7700
 
 # ---------------------------------------------------------------- micronutrients

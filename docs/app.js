@@ -1381,7 +1381,13 @@ function renderFuel() {
     colorOf: v => balanceState(v).color,
     target: -T.deficit_kcal, targetLabel: `target −${T.deficit_kcal}`, targetColor: C.good,
     extra: r => `<div class="tr"><span>Eaten</span><b>${num(r.kcal_in, 0)} kcal</b></div>` +
-      `<div class="tr"><span>Burned (${r.tdee_src === 'calibrated' ? 'calibrated' : 'modelled'})</span><b>${num(r.tdee, 0)} kcal</b></div>`,
+      `<div class="tr"><span>Burned (${r.tdee_src === 'calibrated' ? 'calibrated' : 'modelled'})</span><b>${num(r.tdee, 0)} kcal</b></div>` +
+      `<div class="tt" style="margin:5px 0 2px">how that burn is made up</div>` +
+      `<div class="tr"><span>Resting (BMR)</span><b>${num(r.bmr, 0)}</b></div>` +
+      `<div class="tr"><span>Digestion (TEF)</span><b>${num(r.tef, 0)}</b></div>` +
+      `<div class="tr"><span>Walking about</span><b>${num(r.neat, 0)} · ${num(r.neat_steps, 0)} steps</b></div>` +
+      `<div class="tr"><span>Workouts (measured)</span><b>${num(r.eat, 0)}</b></div>` +
+      (r.steps_workout ? `<div class="tr"><span>Steps inside workouts</span><b>${num(r.steps_workout, 0)} — not charged twice</b></div>` : ''),
     emptyMsg: 'Log a day in Bevel and this fills in.',
   });
   buildTable('balance-table', ['Date', 'In', 'Out (est.)', 'Balance'],

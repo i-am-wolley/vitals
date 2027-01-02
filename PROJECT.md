@@ -308,11 +308,30 @@ written by ActivX in one record, summing to 3,325. And Apple's active energy onl
 covers the hours the watch was worn: 330 kcal that day, of which the jog alone
 was 216, leaving 114 kcal for 6,428 steps — roughly half their real cost.
 
-So: Mifflin–St Jeor basal rate × 1.15, plus a step cost of 0.00055 kcal per step
-per kg, plus **measured** workout energy from the workout windows only. All-day
-active energy is deliberately unused. The sanity check is that Mifflin gives
-1,613 kcal against the watch's own 1,688 on a day it was worn properly — within
-5 %.
+So burn is assembled from four components that do not overlap:
+
+```
+TDEE = BMR + TEF + NEAT + EAT
+```
+
+- **BMR** — Mifflin–St Jeor, 1,613 kcal, covering all 24 hours of resting
+  metabolism. The watch's own figure on a properly worn day was 1,688, within
+  5 %, which is the check that it holds.
+- **TEF** — thermic effect of food, 10 % of what was actually eaten.
+- **NEAT** — ordinary movement, from steps taken **outside** workout windows,
+  priced at 0.00035 kcal per step per kg. That is the cost *above* resting
+  (walking is ~3.3 METs gross, so ~2.3 net), because BMR already covers the
+  whole day.
+- **EAT** — measured active energy from the watch, workout windows only.
+  All-day active energy is deliberately unused.
+
+Two overlaps had to be removed to make those additive. Steps taken during a
+workout are excluded from NEAT, because the watch has already priced those
+minutes: on 1 Jan 2027 that was **4,465 of 6,428 steps**, and charging them
+twice inflated the day by roughly 175 kcal. And the step cost is net rather than
+gross, since a gross figure re-counts the resting metabolism already in BMR.
+Together these moved 1 Jan from a 2,319 kcal burn and a −536 deficit to 2,056
+and −272 — the earlier number was nearly double the real one.
 
 Then the **level** self-corrects. Over rolling 28-day windows with at least 21
 days of logging and three weigh-ins carrying body fat, the true figure is
