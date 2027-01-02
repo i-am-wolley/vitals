@@ -265,6 +265,7 @@ section { margin: 0 0 38px; scroll-margin-top: 86px; }
   font-size: 12px; font-weight: 660; letter-spacing: 0.05em; text-transform: uppercase;
   color: var(--run); margin: 0 0 5px;
 }
+.defs-fuel h4 { color: var(--fuel); text-transform: none; letter-spacing: 0; font-size: 13px; }
 .defs p { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
 .defs b { color: var(--text-primary); font-weight: 640; }
 @media (max-width: 860px) { .defs { grid-template-columns: minmax(0, 1fr); } }

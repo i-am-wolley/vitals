@@ -51,6 +51,43 @@
     </div>
   </section>
 
+  <section>
+    <div class="card">
+      <h3>Where &ldquo;burned&rdquo; comes from</h3>
+      <p class="sub">Eaten is Bevel&rsquo;s. Burned is not Apple&rsquo;s, and this is why.</p>
+      <div class="defs defs-fuel">
+        <div>
+          <h4>Apple&rsquo;s figure is double-counted</h4>
+          <p>On 1&nbsp;Jan, Health held <b>two</b> full days of resting burn: 1,688&nbsp;kcal from the watch
+             across 1,127 records, and 1,637&nbsp;kcal written by ActivX in a single record. Summing what is
+             in the export gives 3,325&nbsp;kcal of resting burn for one day, which is roughly double a real
+             figure. Any app reading the same data inherits the same problem.</p>
+        </div>
+        <div>
+          <h4>And it only covers the hours you wore the watch</h4>
+          <p>Active energy is measured, not estimated &mdash; but only while the watch is on your wrist. On
+             1&nbsp;Jan it recorded 330&nbsp;kcal, of which the jog alone was 216. That leaves 114&nbsp;kcal
+             for 6,428 steps of ordinary walking, which is about half what those steps actually cost. The
+             watch was off for most of them.</p>
+        </div>
+        <div>
+          <h4>So the resting rate is modelled</h4>
+          <p>Mifflin&ndash;St&nbsp;Jeor from your weight, height and age gives <b>1,613&nbsp;kcal</b>. The
+             watch&rsquo;s own figure for a day it was worn properly was 1,688 &mdash; within 5&nbsp;%, which is
+             the check that the model is sound. Movement is added at roughly 0.039&nbsp;kcal per step at your
+             weight, and measured workout energy on top.</p>
+        </div>
+        <div>
+          <h4>Then it corrects itself against your body</h4>
+          <p>A formula is a starting guess. Once there are about three weeks of food logs and three weigh-ins,
+             the real figure is back-solved from what you ate against what actually happened to your fat mass,
+             at 7,700&nbsp;kcal per kilo. Where that exists it replaces the estimate, and the tooltip on each
+             bar says which number was used.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <div class="onward" id="onward"></div>
   <footer><p id="foot-meta"></p></footer>
 </div>

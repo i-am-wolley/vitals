@@ -118,13 +118,20 @@ function empty(host, msg) {
 function tagText(svg, x, y, text, color, anchor = 'start') {
   const w = text.length * 5.2 + 8;
   const rx = anchor === 'end' ? x - w : anchor === 'middle' ? x - w / 2 : x;
-  S('rect', { x: rx, y: y - 9, width: w, height: 12, rx: 3, fill: C.surface1, opacity: 0.9 }, svg);
-  S('text', { x: rx + 4, y: y, fill: color, 'font-size': 10, 'font-weight': 620 }, svg).textContent = text;
+  const g = S('g', null, svg);
+  S('rect', { x: rx, y: y - 9, width: w, height: 12, rx: 3, fill: C.surface1, opacity: 0.9 }, g);
+  S('text', { x: rx + 4, y: y, fill: color, 'font-size': 10, 'font-weight': 620 }, g).textContent = text;
+  return g;
 }
 
 function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
   const [x0, x1] = xdom, [y0, y1] = ydom;
-  const X = t => pad.l + (x1 === x0 ? (w - pad.l - pad.r) / 2 : (t - x0) / (x1 - x0) * (w - pad.l - pad.r));
+  // xInset keeps the first and last marks clear of the axis: a wide bar plotted
+  // at the domain's edge otherwise spilled half its width over the y labels.
+  const ins = opts.xInset || 0;
+  const overlays = [];   // target and baseline marks, re-stacked above the data
+  const span = w - pad.l - pad.r - 2 * ins;
+  const X = t => pad.l + ins + (x1 === x0 ? span / 2 : (t - x0) / (x1 - x0) * span);
   const Y = v => h - pad.b - (y1 === y0 ? 0 : (v - y0) / (y1 - y0) * (h - pad.t - pad.b));
 
   if (opts.band && opts.band.lo != null) {
@@ -136,7 +143,7 @@ function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
     if (opts.band.mid != null) {
       S('line', { x1: pad.l, x2: w - pad.r, y1: Y(opts.band.mid), y2: Y(opts.band.mid), stroke: C.axis, 'stroke-width': 1 }, svg);
       const clash = opts.target != null && Math.abs(Y(opts.band.mid) - Y(opts.target)) < 14;
-      if (!clash) tagText(svg, pad.l + 4, Y(opts.band.mid) - 4, opts.bandLabel || 'your 2023–26 median', C.muted);
+      if (!clash) overlays.push(tagText(svg, pad.l + 4, Y(opts.band.mid) - 4, opts.bandLabel || 'your 2023–26 median', C.muted));
     }
   }
 
@@ -152,13 +159,18 @@ function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
   });
 
   if (opts.target != null && opts.target >= y0 && opts.target <= y1) {
-    S('line', { x1: pad.l, x2: w - pad.r, y1: Y(opts.target), y2: Y(opts.target), stroke: opts.targetColor || C.good, 'stroke-width': 1.5, opacity: 0.85 }, svg);
-    tagText(svg, pad.l + 4, Y(opts.target) + (Y(opts.target) < pad.t + 14 ? 14 : -4),
-      opts.targetLabel || 'target', opts.targetColor || C.good);
+    overlays.push(S('line', { x1: pad.l, x2: w - pad.r, y1: Y(opts.target), y2: Y(opts.target), stroke: opts.targetColor || C.good, 'stroke-width': 1.5, opacity: 0.85 }, svg));
+    overlays.push(tagText(svg, pad.l + 4, Y(opts.target) + (Y(opts.target) < pad.t + 14 ? 14 : -4),
+      opts.targetLabel || 'target', opts.targetColor || C.good));
   }
 
   S('line', { x1: pad.l, x2: w - pad.r, y1: h - pad.b, y2: h - pad.b, stroke: C.axis, 'stroke-width': 1 }, svg);
-  return { X, Y };
+  return { X, Y, raise: () => overlays.forEach(n => svg.appendChild(n)) };
+}
+
+/** Bar width for n marks across the plot, leaving a 2px surface gap. */
+function barWidth(w, pad, n) {
+  return clamp((w - pad.l - pad.r) / Math.max(n, 1) - 2, 2, 26);
 }
 
 function niceTicks(lo, hi, want) {
@@ -216,7 +228,7 @@ function lineChart(host, opts) {
   const padY = (y1 - y0) * 0.14 || Math.abs(y1 * 0.1) || 1;
   y0 = opts.zero ? 0 : y0 - padY; y1 = y1 + padY;
 
-  const { X, Y } = scaffold(svg, w, h, pad, xd, [y0, y1], opts);
+  const { X, Y, raise } = scaffold(svg, w, h, pad, xd, [y0, y1], { ...opts, xInset: 7 });
   xAxisDates(svg, X, h, pad, dates, w);
 
   opts.series.forEach(s => {
@@ -236,6 +248,7 @@ function lineChart(host, opts) {
     tagText(svg, nearRight ? w - pad.r - 2 : last[0] + 7, clamp(last[1] - 8, pad.t + 10, h - pad.b), txt, s.color, nearRight ? 'end' : 'start');
   });
 
+  raise();
   crosshair(svg, w, h, pad, rows, X, r => tipRows(r, opts));
   if (opts.series.length > 1) host.insertBefore(legend(opts.series), host.firstChild);
   return { rows };
@@ -254,12 +267,11 @@ function barChart(host, opts) {
   let y0 = Math.min(0, ...vals), y1 = Math.max(0, ...vals);
   const p = (y1 - y0) * 0.12 || 1; y0 -= p; y1 += p;
 
-  const { X, Y } = scaffold(svg, w, h, pad, xd, [y0, y1], opts);
+  const bw = barWidth(w, pad, all.length);
+  const { X, Y, raise } = scaffold(svg, w, h, pad, xd, [y0, y1], { ...opts, xInset: bw / 2 + 1 });
   xAxisDates(svg, X, h, pad, all, w);
   const zero = Y(0);
   S('line', { x1: pad.l, x2: w - pad.r, y1: zero, y2: zero, stroke: C.axis, 'stroke-width': 1 }, svg);
-
-  const bw = clamp((w - pad.l - pad.r) / Math.max(all.length, 1) - 2, 2, 26);
   rows.forEach(r => {
     const v = r[opts.key];
     const y = Y(v), top = Math.min(y, zero), ht = Math.max(1.5, Math.abs(y - zero));
@@ -269,6 +281,7 @@ function barChart(host, opts) {
     }, svg);
   });
 
+  raise();
   crosshair(svg, w, h, pad, rows, X, r => tipRows(r, opts));
   return { rows };
 }
@@ -285,9 +298,9 @@ function stackedBars(host, opts) {
   const totals = rows.map(r => sum(opts.keys.map(k => r[k.key] || 0)));
   const y1 = Math.max(...totals) * 1.12 || 1;
 
-  const { X, Y } = scaffold(svg, w, h, pad, xd, [0, y1], opts);
+  const bw = barWidth(w, pad, all.length);
+  const { X, Y, raise } = scaffold(svg, w, h, pad, xd, [0, y1], { ...opts, xInset: bw / 2 + 1 });
   xAxisDates(svg, X, h, pad, all, w);
-  const bw = clamp((w - pad.l - pad.r) / Math.max(all.length, 1) - 2, 2, 26);
 
   rows.forEach(r => {
     let acc = 0;
@@ -301,6 +314,7 @@ function stackedBars(host, opts) {
     });
   });
 
+  raise();
   crosshair(svg, w, h, pad, rows, X, r => tipRows(r, { ...opts, series: opts.keys }));
   host.insertBefore(legend(opts.keys), host.firstChild);
   return { rows };
