@@ -29,6 +29,10 @@ const RAMP = {
 const ZONE_RAMP = RAMP.run;
 const STAGE = { deep: '#4a3aa7', rem: '#6355c4', core: '#8b7ddb', awake: '#b0a6e6' };
 
+/** A single day is never drawn wider than this, so sparse charts start at the
+    left and fill rightward instead of stretching. */
+const MAX_DAY_PX = 34;
+
 const PAGES = [
   { id: 'home', href: 'index.html', label: 'Home', dot: C.run, blurb: 'Pulse and habits' },
   { id: 'stamina', href: 'stamina.html', label: 'Stamina', dot: C.run, blurb: 'Jogs, runs, engine' },
@@ -131,7 +135,12 @@ function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
   const ins = opts.xInset || 0;
   const overlays = [];   // target and baseline marks, re-stacked above the data
   const span = w - pad.l - pad.r - 2 * ins;
-  const X = t => pad.l + ins + (x1 === x0 ? span / 2 : (t - x0) / (x1 - x0) * span);
+  // A day is never drawn wider than MAX_DAY_PX, so a season two days old puts
+  // two marks side by side at the left and grows rightward as days accumulate,
+  // instead of stretching two points across the whole card.
+  const days = Math.max(1, Math.round((x1 - x0) / 864e5));
+  const dayPx = Math.min(MAX_DAY_PX, span / days);
+  const X = t => pad.l + ins + (x1 === x0 ? 0 : (t - x0) / 864e5 * dayPx);
   const Y = v => h - pad.b - (y1 === y0 ? 0 : (v - y0) / (y1 - y0) * (h - pad.t - pad.b));
 
   if (opts.band && opts.band.lo != null) {
@@ -168,9 +177,10 @@ function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
   return { X, Y, raise: () => overlays.forEach(n => svg.appendChild(n)) };
 }
 
-/** Bar width for n marks across the plot, leaving a 2px surface gap. */
+/** Bar width for n marks, matching the day pitch and leaving a 2px gap. */
 function barWidth(w, pad, n) {
-  return clamp((w - pad.l - pad.r) / Math.max(n, 1) - 2, 2, 26);
+  const perDay = Math.min(MAX_DAY_PX, (w - pad.l - pad.r) / Math.max(n, 1));
+  return clamp(perDay - 2, 2, 26);
 }
 
 function niceTicks(lo, hi, want) {
@@ -200,10 +210,12 @@ function xAxisDates(svg, X, h, pad, dates, w) {
       .textContent = fmtDate(dstr(t));
 
   const spanDays = Math.round((t1 - t0) / 864e5);
-  const want = clamp(Math.floor((w - pad.l - pad.r) / 92), 2, 7);
-  const steps = Math.min(want, spanDays);
-  if (steps <= 0) return label(t0, 'middle');
+  // Tick density follows the width the series actually occupies, not the card.
+  // A two-day chart is 34px wide and fits exactly one date.
+  const usedW = X(t1) - X(t0);
+  if (spanDays <= 0 || usedW < 70) return label(t0, 'start');
 
+  const steps = Math.min(clamp(Math.floor(usedW / 92), 1, 7), spanDays);
   for (let i = 0; i <= steps; i++) {
     const t = t0 + Math.round(i * spanDays / steps) * 864e5;
     label(t, i === 0 ? 'start' : i === steps ? 'end' : 'middle');
@@ -1043,13 +1055,18 @@ function renderStamina() {
   const host = $('#stamina-tiles'); host.innerHTML = '';
   const efs = allRuns.map(w => w.ef).filter(v => v != null);
   const curEF = efs.length ? mean(efs.slice(-3)) : null;
+  // Show the arithmetic from the latest qualifying session, and what moves it.
+  const lastEF = [...allRuns].reverse().find(w => w.ef != null);
   tile(host, {
     title: 'Efficiency factor', accent: C.run, accentValue: true,
     value: curEF == null ? '—' : num(curEF, 3),
-    note: `baseline ${T.ef_start} · target ${T.ef}`, spark: efs,
-    goal: curEF == null ? null : {
-      pct: (curEF - T.ef_start) / (T.ef - T.ef_start),
-      label: `${num(clamp((curEF - T.ef_start) / (T.ef - T.ef_start), 0, 1) * 100, 0)}% of the way to ${T.ef}`,
+    note: lastEF
+      ? `${num(lastEF.km, 2)} km ÷ ${num(lastEF.min, 0)} min = ${num(lastEF.km * 1000 / lastEF.min, 0)} m/min, ÷ ${num(lastEF.hr, 0)} bpm`
+      : 'metres per minute, divided by average heart rate',
+    spark: efs,
+    goal: {
+      pct: curEF == null ? 0 : (curEF - T.ef_start) / (T.ef - T.ef_start),
+      label: `Rises when the same pace costs fewer beats. Run easier and it climbs; ${T.ef_start} → ${T.ef} this year.`,
     },
   });
 

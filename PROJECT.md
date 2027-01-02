@@ -325,13 +325,19 @@ TDEE = BMR + TEF + NEAT + EAT
 - **EAT** — measured active energy from the watch, workout windows only.
   All-day active energy is deliberately unused.
 
-Two overlaps had to be removed to make those additive. Steps taken during a
+Three overlaps had to be removed to make those additive. Steps taken during a
 workout are excluded from NEAT, because the watch has already priced those
 minutes: on 1 Jan 2027 that was **4,465 of 6,428 steps**, and charging them
 twice inflated the day by roughly 175 kcal. And the step cost is net rather than
 gross, since a gross figure re-counts the resting metabolism already in BMR.
-Together these moved 1 Jan from a 2,319 kcal burn and a −536 deficit to 2,056
-and −272 — the earlier number was nearly double the real one.
+And the watch and the phone both log steps, with overlapping windows whenever
+both are carried — summing the export double-counted 244 steps on 1 Jan.
+HealthKit resolves this through its own statistics API; a raw export does not,
+so `dedupe_steps()` lets the watch win where it has coverage and takes the phone
+only for windows the watch never saw.
+
+Together these moved 1 Jan from a 2,319 kcal burn and a −536 deficit to 2,050
+and −266 — the earlier number was nearly double the real one.
 
 Then the **level** self-corrects. Over rolling 28-day windows with at least 21
 days of logging and three weigh-ins carrying body fat, the true figure is

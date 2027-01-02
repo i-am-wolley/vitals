@@ -74,7 +74,7 @@ def r(x, n=2):
 class Collector:
     def __init__(self):
         self.hr = []                                   # (ts, bpm)
-        self.steps = []                                # (ts, count), for workout overlap
+        self.steps = []                                # (local_date, start, end, count, is_watch)
         self.hrv = []                                  # (ts, ms)
         self.resp = []                                 # (ts, rpm)
         self.daily = collections.defaultdict(lambda: collections.defaultdict(float))
@@ -111,9 +111,16 @@ class Collector:
         elif short in ("StepCount", "DistanceWalkingRunning", "FlightsClimbed",
                        "ActiveEnergyBurned", "BasalEnergyBurned", "AppleExerciseTime"):
             if val:
-                self.daily[d][short] += val
                 if short == "StepCount":
-                    self.steps.append((epoch(sd), val))
+                    # Held as intervals, not summed here: the watch and the phone
+                    # both log steps and their windows overlap, so the day's total
+                    # is resolved in dedupe_steps() rather than by addition. The
+                    # local date travels with the record so days stay aligned
+                    # with every other metric when the timezone moves.
+                    self.steps.append((d, epoch(sd), epoch(a.get(b"endDate", sd)), val,
+                                       "Watch" in a.get(b"sourceName", b"").decode()))
+                else:
+                    self.daily[d][short] += val
         elif short == "BodyMass" and val:
             self.body[d]["weight"] = val
         elif short == "BodyFatPercentage" and val:
@@ -479,8 +486,55 @@ def build_body(col: Collector):
     return rows
 
 
-def steps_in_workouts(col: Collector, workouts):
-    """Steps taken inside a workout window, per day.
+def dedupe_steps(col: Collector):
+    """Resolve the day's steps across two devices that both log them.
+
+    The watch and the phone each write step records, and their windows overlap
+    whenever both are carried. Summing the export double-counts those minutes —
+    on 1 Jan 2027, 244 steps. HealthKit resolves this when queried through its
+    own statistics API; a raw export does not.
+
+    The watch wins where it has coverage, since it is on the wrist. The phone
+    contributes only for windows the watch never saw, which on this profile is
+    most of the day.
+
+    Returns (per-day total, per-day accepted records) so the caller can also ask
+    which of those steps fell inside a workout.
+    """
+    import bisect
+
+    by_day = collections.defaultdict(list)
+    for d, s, e, v, is_watch in col.steps:
+        by_day[d].append((s, e, v, is_watch))
+
+    totals = collections.defaultdict(float)
+    accepted = collections.defaultdict(list)
+    for day, recs in by_day.items():
+        watch = sorted((s, e) for s, e, _, w in recs if w)
+        merged = []
+        for s, e in watch:
+            if merged and s <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], e)
+            else:
+                merged.append([s, e])
+        starts = [m[0] for m in merged]
+
+        for s, e, v, is_watch in recs:
+            if not is_watch:
+                i = bisect.bisect_right(starts, s) - 1
+                covered = i >= 0 and merged[i][1] > s
+                if not covered and merged:
+                    j = bisect.bisect_left(starts, s)
+                    covered = j < len(merged) and merged[j][0] < e
+                if covered:
+                    continue
+            totals[day] += v
+            accepted[day].append((s, v))
+    return totals, accepted
+
+
+def steps_in_workouts(accepted, workouts):
+    """Of the accepted steps, those inside a workout window, per day.
 
     The watch already measures the energy of those minutes directly, so charging
     the same steps again through the movement model counts them twice. On
@@ -488,15 +542,11 @@ def steps_in_workouts(col: Collector, workouts):
     time; one straddling a boundary lands where it began, which at this
     granularity is immaterial.
     """
-    import bisect
-    samples = sorted(col.steps)
-    keys = [t for t, _ in samples]
     out = collections.defaultdict(float)
     for w in workouts:
-        i = bisect.bisect_left(keys, w["start"])
-        while i < len(samples) and samples[i][0] < w["end"]:
-            out[w["date"]] += samples[i][1]
-            i += 1
+        for s, v in accepted.get(w["date"], ()):
+            if w["start"] <= s < w["end"]:
+                out[w["date"]] += v
     return out
 
 
@@ -510,9 +560,12 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
     wk_by = collections.defaultdict(list)
     for w in workouts:
         wk_by[w["d"]].append(w)
-    wk_steps = steps_in_workouts(col, col.workouts)
+    step_totals, accepted_steps = dedupe_steps(col)
+    wk_steps = steps_in_workouts(accepted_steps, col.workouts)
 
-    dates = set(col.daily) | set(night_by) | set(nut_by) | set(body_by) | set(wk_by)
+    # step_totals is its own source now that steps are deduped rather than summed
+    dates = (set(col.daily) | set(step_totals) | set(night_by) | set(nut_by)
+             | set(body_by) | set(wk_by))
     rows = []
     for d in sorted(dates):
         dd = col.daily.get(d, {})
@@ -524,8 +577,8 @@ def build_daily(col: Collector, nights, workouts, nutrition, body):
         b = body_by.get(d)
         rows.append({
             "d": d,
-            "steps": r(dd.get("StepCount"), 0),
-            "steps_workout": r(min(wk_steps.get(d, 0), dd.get("StepCount") or 0), 0),
+            "steps": r(step_totals.get(d), 0),
+            "steps_workout": r(min(wk_steps.get(d, 0), step_totals.get(d, 0)), 0),
             "km": r(dd.get("DistanceWalkingRunning"), 2),
             "flights": r(dd.get("FlightsClimbed"), 0),
             "active_kcal": r(dd.get("ActiveEnergyBurned"), 0),
