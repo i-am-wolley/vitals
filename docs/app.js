@@ -67,6 +67,12 @@ const fmtDate = s => new Date(dnum(s)).toLocaleDateString('en-GB', { day: 'numer
 const fmtDateY = s => new Date(dnum(s)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const hm = m => m == null ? '—' : `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
 const pick = (rows, k) => rows.map(r => r[k]).filter(v => v != null && isFinite(v));
+/** Axis label for a minutes value. Keeps the minutes when the tick step is not
+    a whole hour, so 50-minute steps can't print "8h" twice in a row. */
+const hAxis = m => {
+  const h = Math.floor(m / 60), r = Math.round(m % 60);
+  return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`;
+};
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* ------------------------------------------------------------------ state */
@@ -135,10 +141,14 @@ function scaffold(svg, w, h, pad, xdom, ydom, opts = {}) {
   }
 
   const ticks = niceTicks(y0, y1, 4);
+  // Decimals come from the tick step, not the magnitude. Judging by magnitude
+  // rounded a 0.5-wide step to whole numbers and printed "16, 16" twice.
+  const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1;
+  const dp = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
   ticks.forEach(t => {
     S('line', { x1: pad.l, x2: w - pad.r, y1: Y(t), y2: Y(t), stroke: C.grid, 'stroke-width': 1 }, svg);
     S('text', { x: pad.l - 7, y: Y(t) + 3.5, 'text-anchor': 'end', fill: C.muted, 'font-size': 10 }, svg)
-      .textContent = opts.yFmt ? opts.yFmt(t) : num(t, ticks.some(v => Math.abs(v) < 10 && v % 1) ? 1 : 0);
+      .textContent = opts.yFmt ? opts.yFmt(t) : num(t, dp);
   });
 
   if (opts.target != null && opts.target >= y0 && opts.target <= y1) {
@@ -161,22 +171,30 @@ function niceTicks(lo, hi, want) {
   return out;
 }
 
-/** Ticks at even intervals of time, not of data index — sparse readings cluster. */
+/**
+ * Ticks at even intervals of time, not of data index — sparse readings cluster.
+ *
+ * Ticks land on whole days and never exceed the number of days in the domain.
+ * Spacing them as fractions of the span printed the same date several times
+ * over once the span was shorter than the tick count: two days of data with
+ * room for seven ticks gave "1 Jan, 1 Jan, 1 Jan, 2 Jan".
+ */
 function xAxisDates(svg, X, h, pad, dates, w) {
   if (!dates.length) return;
   const t0 = dnum(dates[0]), t1 = dnum(dates[dates.length - 1]);
   const y = h - pad.b + 15;
-  if (t1 === t0) {
-    S('text', { x: X(t0), y, 'text-anchor': 'middle', fill: C.muted, 'font-size': 10 }, svg).textContent = fmtDate(dates[0]);
-    return;
-  }
+  const label = (t, anchor) =>
+    S('text', { x: X(t), y, 'text-anchor': anchor, fill: C.muted, 'font-size': 10 }, svg)
+      .textContent = fmtDate(dstr(t));
+
+  const spanDays = Math.round((t1 - t0) / 864e5);
   const want = clamp(Math.floor((w - pad.l - pad.r) / 92), 2, 7);
-  for (let i = 0; i <= want; i++) {
-    const t = t0 + (t1 - t0) * i / want;
-    S('text', {
-      x: X(t), y, fill: C.muted, 'font-size': 10,
-      'text-anchor': i === 0 ? 'start' : i === want ? 'end' : 'middle',
-    }, svg).textContent = fmtDate(dstr(t));
+  const steps = Math.min(want, spanDays);
+  if (steps <= 0) return label(t0, 'middle');
+
+  for (let i = 0; i <= steps; i++) {
+    const t = t0 + Math.round(i * spanDays / steps) * 864e5;
+    label(t, i === 0 ? 'start' : i === steps ? 'end' : 'middle');
   }
 }
 
@@ -1378,12 +1396,19 @@ function renderMicros(start, end) {
   host.innerHTML = '';
 
   const tableRows = [];
+  const discarded = [];
   META.micros.forEach(m => {
-    const vals = cur.map(n => n[m.key]).filter(v => v != null);
+    const raw = cur.map(n => ({ d: n.d, v: n[m.key] })).filter(x => x.v != null);
+    // The median handles a skewed day, but not a period of one or two days.
+    // A frankly impossible figure — 102,552 mg of calcium in an afternoon — is
+    // a mis-scaled entry in the food database, so drop it and say so.
+    const bound = m.ceiling ? m.ceiling * 4 : m.rda ? m.rda * 15 : Infinity;
+    const vals = raw.filter(x => x.v <= bound).map(x => x.v);
+    raw.filter(x => x.v > bound).forEach(x =>
+      discarded.push(`${m.label} ${num(x.v, 0)} ${m.unit} on ${fmtDate(x.d)}`));
     if (!vals.length) return;
-    // Median, not mean: one mis-scaled food entry drags an average into nonsense.
     const typical = medianOf(vals);
-    const prevVals = prev.map(n => n[m.key]).filter(v => v != null);
+    const prevVals = prev.map(n => n[m.key]).filter(v => v != null && v <= bound);
     const prevTypical = prevVals.length ? medianOf(prevVals) : null;
 
     const isLimit = !m.rda && m.ceiling;
@@ -1418,6 +1443,19 @@ function renderMicros(start, end) {
     host.appendChild(card);
     tableRows.push([m.label, num(typical, 2) + ' ' + m.unit, m.rda ?? '—', m.ceiling ?? '—', label, trendTxt]);
   });
+
+  // One note element, reused — re-rendering on a range change must not stack them up.
+  const prior = document.getElementById('micro-note');
+  if (prior) prior.remove();
+  if (discarded.length) {
+    const note = el('p', 'sub',
+      `<b style="color:${C.ink}">${plural(discarded.length, 'reading')} excluded as impossible</b> — ` +
+      `${discarded.slice(0, 3).join(', ')}${discarded.length > 3 ? ', …' : ''}. ` +
+      `Almost certainly a mis-scaled entry in Bevel's food database rather than anything you ate.`);
+    note.id = 'micro-note';
+    note.style.marginTop = '14px';
+    host.insertAdjacentElement('afterend', note);
+  }
 
   buildTable('micro-table', ['Nutrient', 'Typical day', 'RDA', 'Ceiling', 'Status', 'vs previous'], tableRows);
 }
@@ -1469,7 +1507,7 @@ function renderRecovery() {
     rows, series: [{ key: 'sleep', label: 'Asleep', color: C.sleep }],
     accent: C.sleep, target: T.sleep_min, targetLabel: '7 h target',
     band: B.sleep ? { lo: B.sleep.p25, hi: B.sleep.p75, mid: B.sleep.p50 } : null,
-    fmt: v => hm(v), yFmt: v => (v / 60).toFixed(0) + 'h',
+    fmt: v => hm(v), yFmt: hAxis,
     extra: r => r.bed ? `<div class="tr"><span>Bed → up</span><b>${r.bed} → ${r.wake}</b></div>` : '',
     emptyMsg: 'Wear the watch overnight and this fills in.',
   });
@@ -1482,7 +1520,7 @@ function renderRecovery() {
       { key: 'sleep_rem', label: 'REM', color: STAGE.rem },
       { key: 'sleep_core', label: 'Core', color: STAGE.core },
       { key: 'sleep_awake', label: 'Awake', color: STAGE.awake },
-    ], fmt: v => hm(v), yFmt: v => (v / 60).toFixed(0) + 'h',
+    ], fmt: v => hm(v), yFmt: hAxis,
     emptyMsg: 'No staged sleep in this period.',
   });
   buildTable('stage-table', ['Night', 'Deep', 'REM', 'Core', 'Awake'],
