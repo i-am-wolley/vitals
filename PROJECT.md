@@ -218,6 +218,26 @@ carries a `data-page` attribute and only that page's renderers run.
 **The time range** (Today / 7 days / Month / Year) lives in the URL as `?r=` and
 in `localStorage`, so it survives navigation between pages and return visits.
 
+**How charts scale.** A day is never drawn wider than 34 px, so a young season
+puts its marks side by side at the left and grows rightward, reaching the right
+edge at roughly 10–19 days depending on card width. Past that the pitch
+compresses to width ÷ days: about 7 px a day at three months, 2 px across a full
+year. Per-day markers drop away above 70 points, because a dot per day over a
+year is mud. The Year range spans season-start → today, never reserving blank
+space for a future that hasn't happened.
+
+Three rules exist because each was got wrong first. Axis ticks land on whole
+days and never outnumber the days in view — spacing them as fractions of the
+span printed "1 Jan, 1 Jan, 1 Jan, 2 Jan" on a two-day chart. Tick *density*
+follows the width the series occupies rather than the card, so a 34 px-wide
+chart shows one date instead of colliding two. And y-axis decimals come from the
+tick step rather than the value's magnitude, which had rounded a 0.5-wide step
+to "16, 16".
+
+Marks are inset by half their width so a bar at the domain edge cannot spill
+over the y labels, and target and baseline annotations are re-stacked above the
+data rather than being painted over by it.
+
 **Season isolation.** Only data from `SEASON_START` (2027-01-01) is scored.
 Everything earlier is compiled once into `baseline.json` — percentile bands,
 personal bests, and each prior year's stopping point — and appears only as faint
@@ -368,6 +388,14 @@ standing still and cutting hard enough to risk muscle.
 **Micronutrients** use the **median** across the period, not the mean. One
 mis-scaled food entry in 2026 logged 102,365 mg of calcium; the mean said
 10,782 mg/day, the median said 309. The median shrugs.
+
+But the median only protects a period with several days in it. The median of a
+single bad reading is that bad reading — on 2 Jan 2027, with two days logged and
+102,552 mg of calcium among them, it would have reported a hundred times a lethal
+dose as fact. Readings beyond a plausibility bound (four times the tolerable
+upper limit, or fifteen times the RDA where no limit exists) are therefore
+excluded from the statistic and listed underneath the grid. The raw value stays
+in the data files and the CSV; only the displayed figure ignores it.
 
 ### Recovery
 

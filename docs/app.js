@@ -626,7 +626,7 @@ function buildHeader() {
   inner.appendChild(ranges);
 
   const fresh = el('div', 'freshness');
-  fresh.innerHTML = `Updated ${META.generated}<br>${plural(D.daily.length, 'day')} of ${META.season_start.slice(0, 4)} · ${META.history_days} days of baseline`;
+  fresh.textContent = `Updated ${META.generated}`;
   inner.appendChild(fresh);
 
   host.innerHTML = '';
@@ -1682,10 +1682,8 @@ async function boot() {
   const foot = $('#foot-meta');
   if (foot) {
     foot.textContent =
-      `Season starts ${META.season_start}. Max heart rate ${META.max_hr} bpm, zones derived from it. ` +
-      `A session slower than ${META.jog_pace}:00 min/km is tagged a jog. Energy burn is an estimate — ` +
-      `Mifflin–St Jeor basal rate, a step-based movement cost, and measured workout energy — then re-solved ` +
-      `against actual fat-mass change once there is enough logging.`;
+      `Season from ${META.season_start} · max HR ${META.max_hr} · slower than ` +
+      `${META.jog_pace}:00 /km is a jog · burn is estimated`;
   }
 
   renderPage();
